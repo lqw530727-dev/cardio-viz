@@ -82,10 +82,11 @@ function connectLiveUpdates(onDataChanged) {
 
 function exportChartPng(chartInstance, filename) {
   if (!chartInstance) return;
+  const isDarkDashboard = document.body.classList.contains("dashboard-page");
   const url = chartInstance.getDataURL({
     type: "png",
     pixelRatio: 2,
-    backgroundColor: "#ffffff",
+    backgroundColor: isDarkDashboard ? "#0b1220" : "#ffffff",
   });
   const a = document.createElement("a");
   a.href = url;
@@ -106,3 +107,30 @@ function riskBadgeClass(score) {
   if (score < 65) return "badge-warn";
   return "badge-danger";
 }
+
+
+// CardioViz 2.1 · Welcome cover: show once per browser tab, then remember entry.
+(function initWelcomeCover() {
+  const cover = document.getElementById("welcome-cover");
+  if (!cover) return;
+  const key = "cardioviz_welcome_seen_v21";
+  let alreadyEntered = false;
+  try { alreadyEntered = sessionStorage.getItem(key) === "1"; } catch (_) {}
+  const closeCover = () => {
+    if (cover.classList.contains("is-leaving")) return;
+    try { sessionStorage.setItem(key, "1"); } catch (_) {}
+    cover.classList.add("is-leaving");
+    window.setTimeout(() => cover.remove(), 800);
+  };
+  if (alreadyEntered) {
+    cover.remove();
+    return;
+  }
+  const enter = document.getElementById("welcome-enter");
+  const skip = document.getElementById("welcome-skip");
+  if (enter) enter.addEventListener("click", closeCover);
+  if (skip) skip.addEventListener("click", closeCover);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.body.contains(cover)) closeCover();
+  }, { once: true });
+})();

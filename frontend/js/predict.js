@@ -8,6 +8,41 @@ let cohortRadar = null;
 
 function initPredictCharts() {
   pCharts.gauge = echarts.init(document.getElementById("chart-gauge"));
+  // 首次进入页面展示 0.00% 的仪表盘占位，不代表真实预测结果。
+  pCharts.gauge.setOption({
+    series: [{
+      type: "gauge",
+      startAngle: 200,
+      endAngle: -20,
+      min: 0,
+      max: 100,
+      progress: { show: true, width: 16 },
+      axisLine: {
+        lineStyle: {
+          width: 16,
+          color: [
+            [0.35, "#0d9488"],
+            [0.65, "#d97706"],
+            [1, "#dc2626"],
+          ],
+        },
+      },
+      pointer: { itemStyle: { color: "#0f172a" } },
+      axisTick: { show: false },
+      splitLine: { length: 10, lineStyle: { width: 2, color: "#64748b" } },
+      axisLabel: { distance: 20, color: "#475569", fontSize: 11 },
+      detail: {
+        valueAnimation: false,
+        formatter: () => "0.00%",
+        color: "#0d9488",
+        fontSize: 28,
+        fontWeight: 800,
+        offsetCenter: [0, "55%"],
+      },
+      data: [{ value: 0, name: "患病概率" }],
+      title: { offsetCenter: [0, "82%"], fontSize: 13, color: "#475569", fontWeight: 600 },
+    }],
+  });
   pCharts.shap = echarts.init(document.getElementById("chart-shap"));
   pCharts.radar = echarts.init(document.getElementById("chart-user-radar"));
   window.addEventListener("resize", () => {
@@ -76,7 +111,7 @@ async function runPrediction(evt) {
 
   const btn = document.getElementById("btn-predict");
   btn.disabled = true;
-  btn.textContent = "模型推理与 SHAP 归因计算中...";
+  btn.textContent = "模型分析中，请稍候...";
 
   try {
     const res = await apiFetch("/api/predict", {
@@ -92,7 +127,7 @@ async function runPrediction(evt) {
     showToast(`预测失败：${err.message}`, "error");
   } finally {
     btn.disabled = false;
-    btn.textContent = "立即预测心血管疾病风险";
+    btn.innerHTML = '<span aria-hidden="true">⌁</span> 开始风险预测';
   }
 }
 
@@ -138,7 +173,7 @@ function renderPredictResult(res) {
         axisLabel: { distance: 20, color: "#475569", fontSize: 11 },
         detail: {
           valueAnimation: true,
-          formatter: "{value}%",
+          formatter: (value) => `${Number(value).toFixed(2)}%`,
           color: prob < 35 ? "#0d9488" : prob < 65 ? "#d97706" : "#dc2626",
           fontSize: 28,
           fontWeight: 800,
@@ -258,13 +293,23 @@ function renderPredictResult(res) {
     .join("");
 }
 
+function updateLiveBmi() {
+  const height = Number(document.getElementById("p-height").value) / 100;
+  const weight = Number(document.getElementById("p-weight").value);
+  const target = document.getElementById("bmi-live");
+  if (!height || !weight || height <= 0) { target.textContent = "BMI 实时估算：--"; return; }
+  const bmi = (weight / (height * height)).toFixed(1);
+  target.textContent = `BMI 实时估算：${bmi} kg/m²`;
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   initPredictCharts();
   await loadCohortBaseline();
   document.getElementById("predict-form").addEventListener("submit", runPrediction);
   document.getElementById("btn-preset-low").addEventListener("click", () => setPreset("low"));
   document.getElementById("btn-preset-high").addEventListener("click", () => setPreset("high"));
+  ["p-height","p-weight"].forEach((id)=>document.getElementById(id).addEventListener("input",updateLiveBmi));
+  updateLiveBmi();
   connectLiveUpdates(loadCohortBaseline);
-  // 首次打开自动运行一次默认预测展示效果
-  runPrediction();
+  // 首次进入页面保持空白状态；仅在用户提交表单或主动选择示例后执行预测。
 });

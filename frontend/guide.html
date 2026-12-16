@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f3f7fc" />
+  <title>使用指南 - CardioViz</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="guide-page">
+  <nav class="navbar" aria-label="主导航">
+    <a class="nav-brand" href="index.html" aria-label="CardioViz 首页">
+      <span class="nav-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 33S5 24.2 5 14.2C5 8.1 12.4 5.1 20 13.1c7.6-8 15-5 15 1.1C35 24.2 20 33 20 33Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 20h8l3-6 5 13 4-7h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="nav-brand-copy"><strong>CardioViz</strong><small>心血管疾病智能分析平台</small></span>
+    </a>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">数据分析大屏</a>
+      <a href="manage.html" class="nav-link">患者数据管理</a>
+      <a href="predict.html" class="nav-link">风险预测</a>
+      <a href="guide.html" class="nav-link active" aria-current="page">使用指南</a>
+    </div>
+    <div class="ws-status" title="后台实时连接状态">
+      <span id="ws-dot" class="ws-dot"></span>
+      <span id="ws-text">连接后台中...</span>
+    </div>
+  </nav>
+  <main class="container guide-container">
+    <header class="guide-hero"><div class="guide-eyebrow">DOCUMENTATION · QUICK START</div><h1>系统使用指南</h1><p>了解 CardioViz 的运行方式、数据字段、核心功能和交互操作。</p><div class="guide-actions"><button class="btn btn-primary" type="button" onclick="window.print()">打印 / 保存为 PDF</button><a class="btn btn-outline" href="index.html">进入数据大屏</a></div></header>
+    <div class="guide-layout">
+      <aside class="card guide-toc"><strong>本页目录</strong><a href="#start">01 · 启动系统</a><a href="#overview">02 · 页面功能</a><a href="#fields">03 · 数据字段</a><a href="#charts">04 · 图表交互</a><a href="#prediction">05 · 风险预测</a><a href="#records">06 · 数据管理</a><a href="#faq">07 · 常见问题</a></aside>
+      <article class="guide-content">
+        <section class="card guide-section" id="start"><span class="guide-step">01 / QUICK START</span><h2>启动系统</h2><ol><li>解压项目压缩包，进入 <code>CardioViz</code> 文件夹。</li><li>按照项目实际部署方式启动后端服务，确认服务监听地址与端口。</li><li>推荐通过后端托管的前端地址访问系统；若使用本地开发服务器，请确认前端请求地址与后端配置一致。</li><li>首次打开时检查右上角实时同步状态，并等待数据图表加载完成。</li></ol><div class="guide-callout">当前前端会在由 FastAPI 同源托管时自动使用同源 API；本地文件或 5500 端口开发预览默认请求 http://127.0.0.1:8000。</div></section>
+        <section class="card guide-section" id="overview"><span class="guide-step">02 / MODULES</span><h2>页面功能</h2><div class="guide-module"><h3>数据总览</h3><p>查看当前筛选样本统计，并通过 3D 散点、平行坐标、气泡图、雷达图、热力图和桑基图观察多维特征。</p></div><div class="guide-module"><h3>风险预测</h3><p>录入个人健康特征，调用后台模型获得风险概率、衍生指标、SHAP 特征贡献及辅助建议。</p></div><div class="guide-module"><h3>数据管理</h3><p>查询、分页、新增、编辑、删除患者记录，并通过 CSV 文件批量导入或导出。</p></div></section>
+        <section class="card guide-section" id="fields"><span class="guide-step">03 / DATA DICTIONARY</span><h2>数据字段说明</h2><div class="guide-table-wrap"><table><thead><tr><th>字段</th><th>含义</th><th>说明</th></tr></thead><tbody><tr><td>age / age_years</td><td>年龄</td><td>岁</td></tr><tr><td>gender</td><td>性别</td><td>1 女性，2 男性</td></tr><tr><td>height / weight</td><td>身高 / 体重</td><td>cm / kg</td></tr><tr><td>ap_hi / ap_lo</td><td>收缩压 / 舒张压</td><td>mmHg</td></tr><tr><td>cholesterol</td><td>胆固醇等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>gluc</td><td>血糖等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>smoke / alco / active</td><td>吸烟 / 饮酒 / 运动</td><td>0 否，1 是</td></tr><tr><td>cardio</td><td>实际患病标签</td><td>0 未患病，1 患病</td></tr></tbody></table></div></section>
+        <section class="card guide-section" id="charts"><span class="guide-step">04 / INTERACTION</span><h2>图表交互操作</h2><ul><li>全局筛选：选择性别、年龄段、血压、胆固醇、吸烟史和患病状态，点击“应用筛选”。</li><li>3D 散点：拖拽旋转、滚轮缩放；点击数据点可按患病状态筛选。</li><li>平行坐标：观察多项指标在同一记录中的组合分布。</li><li>热力图：点击年龄段与血压分级交叉单元格，可联动筛选。</li><li>自定义探索：选择 X/Y 轴、颜色和点大小维度，点击更新或切换下拉框。</li><li>分析报告：生成包含当前 KPI 和图表快照的 HTML 报告，可用浏览器打印或另存为 PDF。</li></ul></section>
+        <section class="card guide-section" id="prediction"><span class="guide-step">05 / MODEL</span><h2>风险预测操作</h2><ol><li>填写年龄、性别、身高、体重、血压、生化指标和生活方式。</li><li>观察 BMI 实时估算，并检查收缩压大于舒张压。</li><li>点击“开始风险预测”，等待后台模型返回结果。</li><li>查看风险概率仪表盘、衍生指标、SHAP 贡献和人群对比雷达图。</li><li>只有勾选“保存本次预测记录”才会将本次记录写入数据库。</li></ol><div class="guide-callout warning">模型预测结果仅用于课程项目与数据分析演示，不能替代临床诊断，也不能作为个人治疗决策依据。</div></section>
+        <section class="card guide-section" id="records"><span class="guide-step">06 / DATA MANAGEMENT</span><h2>患者数据管理</h2><ul><li>使用筛选栏查询记录，支持记录 ID、性别、年龄段、血压分级、胆固醇和患病状态。</li><li>新增或编辑记录时，检查输入范围及收缩压、舒张压逻辑关系。</li><li>CSV 导入支持追加或替换模式；执行导入前先查看文件预览，并确认字段名符合页面提示。</li><li>批量删除前请核对勾选记录；删除及替换操作可能影响当前数据库，请谨慎执行。</li></ul></section>
+        <section class="card guide-section" id="faq"><span class="guide-step">07 / FAQ</span><h2>常见问题</h2><details><summary>页面提示无法连接后台怎么办？</summary><p>确认后端程序已启动、端口正确，并检查浏览器访问地址。若跨域访问，请检查后端 CORS 配置。</p></details><details><summary>图表没有数据怎么办？</summary><p>先重置筛选条件并刷新页面，再检查后端数据接口是否正常返回，以及数据库是否已初始化。</p></details><details><summary>实时同步状态断开怎么办？</summary><p>检查后端 WebSocket 服务是否运行；页面会自动尝试重新连接。</p></details><details><summary>导入 CSV 失败怎么办？</summary><p>检查文件编码、分隔符、字段名称和数据取值范围；建议先使用小样本文件验证。</p></details></section>
+      </article>
+    </div>
+    <footer class="manage-footer">CardioViz · 系统使用指南 <span>课程设计项目文档</span></footer>
+  </main>
+  <script src="js/guide.js"></script>
+</body>
+</html>

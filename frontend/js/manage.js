@@ -46,9 +46,20 @@ async function loadRecords() {
     updateSelectedUI();
     renderTable(res.items);
     renderPagination();
+    renderManageStats(res.items);
   } catch (err) {
     showToast(`查询失败：${err.message}`, "error");
   }
+}
+
+function renderManageStats(items) {
+  document.getElementById("manage-total").textContent = totalRecords.toLocaleString();
+  const disease = items.filter((r)=>Number(r.cardio)===1).length;
+  const healthy = items.length - disease;
+  const avgRisk = items.length ? (items.reduce((sum,r)=>sum+Number(r.risk_score||0),0)/items.length).toFixed(1)+"%" : "--";
+  document.getElementById("manage-disease").textContent = disease.toLocaleString();
+  document.getElementById("manage-healthy").textContent = healthy.toLocaleString();
+  document.getElementById("manage-risk").textContent = avgRisk;
 }
 
 function renderTable(items) {
@@ -238,6 +249,33 @@ async function importCsv() {
   }
 }
 
+function previewCsvFile(file) {
+  const panel = document.getElementById("csv-preview");
+  if (!file) { panel.hidden = true; panel.innerHTML = ""; return; }
+  if (file.size > 20 * 1024 * 1024) {
+    panel.hidden = false; panel.textContent = "文件超过 20MB，建议先拆分文件再导入。"; return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = String(reader.result || "").replace(/^\uFEFF/,"").split(/\r?\n/).filter(Boolean).slice(0,6);
+    const table = document.createElement("table");
+    table.className = "csv-preview-table";
+    lines.forEach((line, index) => {
+      const tr = document.createElement("tr");
+      line.split(/[,;]/).slice(0,8).forEach((cell)=>{
+        const td = document.createElement(index===0?"th":"td"); td.textContent = cell.trim(); tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    });
+    panel.replaceChildren();
+    const title = document.createElement("strong"); title.textContent = "文件内容预览（最多显示前 5 条数据）";
+    panel.append(title,table);
+    panel.hidden = false;
+  };
+  reader.onerror = () => { panel.hidden=false; panel.textContent="无法读取该文件，请检查文件格式。"; };
+  reader.readAsText(file,"UTF-8");
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   loadRecords();
 
@@ -290,6 +328,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-batch-delete").addEventListener("click", batchDelete);
   document.getElementById("btn-open-import").addEventListener("click", () => openModal("import-modal"));
   document.getElementById("btn-do-import").addEventListener("click", importCsv);
+  document.getElementById("csv-file").addEventListener("change",(e)=>previewCsvFile(e.target.files[0]));
   document.getElementById("btn-export-csv").addEventListener("click", () => {
     window.open(`${API_BASE}/api/records/export/csv`, "_blank");
   });
