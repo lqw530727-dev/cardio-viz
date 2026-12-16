@@ -2,34 +2,43 @@ import io
 import os
 from datetime import datetime
 from typing import List, Optional
+from urllib.parse import quote
+
+from llm_service import get_health_advice, is_llm_configured, load_llm_config, stream_health_advice
+from schemas import AdvisorRequest
 
 import pandas as pd
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import desc
+from sqlalchemy import case, desc, func
 from sqlalchemy.orm import Session
 
-from analytics_service import build_dashboard_data
+from analytics_service import build_dashboard_data, get_gapminder_only
 from database import Base, Patient, engine, get_db
 from ml_service import compute_derived_fields, predictor
 from paths import FRONTEND_DIR
+from pdf_service import generate_dashboard_pdf, generate_predict_pdf
 from schemas import (
     BatchDeleteRequest,
+    CounterfactualRequest,
+    DashboardPdfRequest,
     PaginatedPatients,
     PatientInput,
     PatientOut,
     PatientUpdate,
+    PredictPdfRequest,
     PredictRequest,
+    SimulateRequest,
 )
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="心血管疾病风险预测与可视化系统 API",
-    description="提供患者数据增删改查、CSV导入导出、多维可视化实时聚合与 LightGBM+SHAP 风险预测接口。",
-    version="1.0.0",
+    description="提供患者数据增删改查、筛选全局统计、Gapminder 5维演进、What-If 干预模拟、反事实降险推荐与 PDF 直接导出接口。",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -91,6 +100,7 @@ async def websocket_updates(websocket: WebSocket):
 def health_check():
     return {
         "status": "ok",
+        "version": "2.0.0",
         "data_version": ws_manager.data_version,
         "model_metrics": predictor.metrics,
     }
@@ -131,14 +141,43 @@ def list_records(
     if max_age is not None:
         q = q.filter(Patient.age_years <= max_age)
 
-    total = q.count()
+    # 在分页前计算当前筛选条件下的全局统计（用于数据管理页顶部 KPI 卡片）
+    agg = q.with_entities(
+        func.count(Patient.id),
+        func.coalesce(func.sum(Patient.cardio), 0),
+        func.coalesce(func.avg(Patient.risk_score), 0.0),
+        func.coalesce(func.sum(case((Patient.risk_score >= 65.0, 1), else_=0)), 0),
+    ).one()
+
+    total = int(agg[0] or 0)
+    disease_count = int(agg[1] or 0)
+    healthy_count = total - disease_count
+    avg_risk = round(float(agg[2] or 0.0), 2)
+    high_risk_count = int(agg[3] or 0)
+
+    summary = {
+        "total": total,
+        "disease_count": disease_count,
+        "healthy_count": healthy_count,
+        "disease_rate": round(disease_count / total * 100, 2) if total > 0 else 0.0,
+        "avg_risk_score": avg_risk,
+        "high_risk_count": high_risk_count,
+        "high_risk_rate": round(high_risk_count / total * 100, 2) if total > 0 else 0.0,
+    }
+
     items = (
         q.order_by(desc(Patient.id))
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )
-    return {"total": total, "page": page, "page_size": page_size, "items": items}
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "summary": summary,
+        "items": items,
+    }
 
 
 @app.get("/api/records/{record_id}", response_model=PatientOut, tags=["数据管理 CRUD"])
@@ -343,6 +382,25 @@ def get_dashboard(
     return data
 
 
+@app.get("/api/analytics/gapminder", tags=["多维可视化分析"])
+def get_gapminder(
+    gender: Optional[int] = Query(None, ge=1, le=2),
+    age_group: Optional[str] = None,
+    bp_level: Optional[str] = None,
+    cholesterol: Optional[int] = Query(None, ge=1, le=3),
+    smoke: Optional[int] = Query(None, ge=0, le=1),
+    cardio: Optional[int] = Query(None, ge=0, le=1),
+):
+    return get_gapminder_only(
+        gender=gender,
+        age_group=age_group,
+        bp_level=bp_level,
+        cholesterol=cholesterol,
+        smoke=smoke,
+        cardio=cardio,
+    )
+
+
 @app.post("/api/predict", tags=["心血管风险预测"])
 async def predict_risk(payload: PredictRequest, db: Session = Depends(get_db)):
     data = payload.model_dump(exclude={"save_to_db"})
@@ -380,6 +438,82 @@ async def predict_risk(payload: PredictRequest, db: Session = Depends(get_db)):
     result["saved_record_id"] = saved_id
     return result
 
+
+@app.post("/api/predict/simulate", tags=["心血管风险预测"])
+def simulate_what_if(payload: SimulateRequest):
+    """What-If 健康干预模拟：对比基线状态与干预后状态的风险降幅与 SHAP 变化。"""
+    return predictor.simulate_intervention(
+        baseline=payload.baseline.model_dump(),
+        simulated=payload.simulated.model_dump(),
+    )
+
+
+@app.post("/api/predict/counterfactual", tags=["心血管风险预测"])
+def get_counterfactual_plans(payload: CounterfactualRequest):
+    """AI 反事实最优降险路径推荐：锁定不可变特征，返回 2–3 套最小代价降险方案。"""
+    return predictor.recommend_counterfactuals(
+        data=payload.patient.model_dump(),
+        target_risk=payload.target_risk,
+        max_plans=payload.max_plans,
+    )
+
+
+def _pdf_download_response(pdf_bytes: bytes, filename: str) -> StreamingResponse:
+    safe_name = filename if filename.lower().endswith(".pdf") else f"{filename}.pdf"
+    encoded = quote(safe_name)
+    return StreamingResponse(
+        io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"report.pdf\"; filename*=UTF-8''{encoded}",
+        },
+    )
+
+
+@app.post("/api/export/predict-pdf", tags=["PDF 报告直接导出"])
+def export_predict_pdf(payload: PredictPdfRequest):
+    """直接生成并返回心血管风险预测报告 PDF 文件流（非浏览器打印）。"""
+    pdf_bytes = generate_predict_pdf(payload.model_dump())
+    return _pdf_download_response(pdf_bytes, payload.filename)
+
+
+@app.post("/api/export/dashboard-pdf", tags=["PDF 报告直接导出"])
+def export_dashboard_pdf(payload: DashboardPdfRequest):
+    """直接生成并返回多维可视化大屏分析报告 PDF 文件流（非浏览器打印）。"""
+    pdf_bytes = generate_dashboard_pdf(payload.model_dump())
+    return _pdf_download_response(pdf_bytes, payload.filename)
+
+@app.get("/api/ai/status", tags=["AI 健康顾问"])
+def ai_advisor_status():
+    cfg = load_llm_config()
+    return {"configured": is_llm_configured(cfg), "model": cfg.get("MODEL_NAME", "")}
+
+
+@app.post("/api/ai/advisor", tags=["AI 健康顾问"])
+async def ai_advisor_once(payload: AdvisorRequest):
+    """一次性返回完整 JSON 回复（适合简单对接）。"""
+    return await get_health_advice(
+        patient=payload.patient.model_dump(),
+        prediction=payload.prediction,
+        simulation=payload.simulation,
+        counterfactuals=payload.counterfactuals,
+        history=[m.model_dump() for m in payload.history],
+        question=payload.question,
+    )
+
+
+@app.post("/api/ai/advisor/stream", tags=["AI 健康顾问"])
+async def ai_advisor_stream(payload: AdvisorRequest):
+    """SSE 流式打字机输出接口（答辩展示效果更佳，断网自动兜底）。"""
+    gen = stream_health_advice(
+        patient=payload.patient.model_dump(),
+        prediction=payload.prediction,
+        simulation=payload.simulation,
+        counterfactuals=payload.counterfactuals,
+        history=[m.model_dump() for m in payload.history],
+        question=payload.question,
+    )
+    return StreamingResponse(gen, media_type="text/event-stream")
 
 # 挂载前端静态页面（兼容开发环境与 .exe 打包环境）
 if os.path.exists(FRONTEND_DIR):

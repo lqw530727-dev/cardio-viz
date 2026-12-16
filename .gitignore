@@ -16,3 +16,4 @@ venv/
 
 # 如果经常各自测试增删改查导致数据库冲突，可取消下面这行注释（队友用 prepare_and_train.py 自行生成即可）
 # backend/data/cardio.db
+llm_config.json
