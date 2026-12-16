@@ -1,0 +1,18 @@
+# PyInstaller 打包产物（体积大，禁止上传）
+dist/
+build/
+*.spec
+
+# Python 缓存与虚拟环境
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 编辑器与系统临时文件
+.vscode/
+.idea/
+.DS_Store
+
+# 如果经常各自测试增删改查导致数据库冲突，可取消下面这行注释（队友用 prepare_and_train.py 自行生成即可）
+# backend/data/cardio.db

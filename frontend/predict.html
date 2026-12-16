@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>风险预测与归因 - 心血管疾病风险预测与可视化系统</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span class="nav-brand-dot"></span>
+      <span>心血管疾病风险预测与可视化系统</span>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">多维可视化大屏</a>
+      <a href="manage.html" class="nav-link">患者数据管理</a>
+      <a href="predict.html" class="nav-link active">风险预测与归因</a>
+    </div>
+    <div class="ws-status">
+      <span id="ws-dot" class="ws-dot"></span>
+      <span id="ws-text">连接后台中...</span>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">个体心血管疾病风险在线预测与 SHAP 归因分析</h1>
+        <p class="page-subtitle">基于 LightGBM 梯度提升模型实时计算患病概率，并通过 SHAP 量化各健康指标的正负风险贡献</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-teal" id="btn-preset-low">填入低风险示例</button>
+        <button class="btn btn-danger" id="btn-preset-high">填入高风险示例</button>
+      </div>
+    </div>
+
+    <div class="predict-layout">
+      <!-- 左侧输入表单 -->
+      <section class="card">
+        <h2 style="font-size:16px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+          输入个人生理与生活指标
+        </h2>
+        <form id="predict-form" class="form-grid">
+          <div class="form-group">
+            <label>年龄（岁）</label>
+            <input class="form-control" type="number" step="0.1" id="p-age" required min="18" max="100" value="54" />
+          </div>
+          <div class="form-group">
+            <label>性别</label>
+            <select class="form-control" id="p-gender">
+              <option value="1">女性</option>
+              <option value="2" selected>男性</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>身高（cm）</label>
+            <input class="form-control" type="number" id="p-height" required min="120" max="220" value="172" />
+          </div>
+          <div class="form-group">
+            <label>体重（kg）</label>
+            <input class="form-control" type="number" step="0.1" id="p-weight" required min="30" max="200" value="78" />
+          </div>
+          <div class="form-group">
+            <label>收缩压 / 高压（mmHg）</label>
+            <input class="form-control" type="number" id="p-ap-hi" required min="70" max="240" value="145" />
+          </div>
+          <div class="form-group">
+            <label>舒张压 / 低压（mmHg）</label>
+            <input class="form-control" type="number" id="p-ap-lo" required min="40" max="150" value="92" />
+          </div>
+          <div class="form-group">
+            <label>胆固醇等级</label>
+            <select class="form-control" id="p-chol">
+              <option value="1">1 - 正常</option>
+              <option value="2" selected>2 - 偏高</option>
+              <option value="3">3 - 远高于正常</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>血糖等级</label>
+            <select class="form-control" id="p-gluc">
+              <option value="1" selected>1 - 正常</option>
+              <option value="2">2 - 偏高</option>
+              <option value="3">3 - 远高于正常</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>是否吸烟</label>
+            <select class="form-control" id="p-smoke">
+              <option value="0">否</option>
+              <option value="1" selected>是</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>是否饮酒</label>
+            <select class="form-control" id="p-alco">
+              <option value="0" selected>否</option>
+              <option value="1">是</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column: span 2;">
+            <label>是否规律运动</label>
+            <select class="form-control" id="p-active">
+              <option value="1">是（保持规律运动）</option>
+              <option value="0" selected>否（缺乏运动）</option>
+            </select>
+          </div>
+          <div style="grid-column: span 2; display:flex; align-items:center; gap:8px; padding:8px 10px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0;">
+            <input type="checkbox" id="p-save-db" />
+            <label for="p-save-db" style="font-size:13px; color:#334155; cursor:pointer;">
+              将本次预测记录存入后台数据库（自动同步刷新大屏图表）
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-predict" style="grid-column: span 2; height:42px; font-size:15px;">
+            立即预测心血管疾病风险
+          </button>
+        </form>
+      </section>
+
+      <!-- 右侧结果与可视化分析 -->
+      <section style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">风险评估总览</div>
+              <div class="chart-meta" id="saved-tip">点击左侧「立即预测」查看详细概率与指标诊断</div>
+            </div>
+            <button class="btn btn-sm btn-outline" onclick="exportChartPng(pCharts.gauge, '个体风险仪表盘')">导出仪表盘</button>
+          </div>
+          <div class="result-top-grid">
+            <div id="chart-gauge" style="width:100%; height:240px;"></div>
+            <div class="derived-grid" style="align-content:center;">
+              <div class="derived-box">
+                <div class="label">综合风险等级</div>
+                <div class="val" id="res-level">--</div>
+              </div>
+              <div class="derived-box">
+                <div class="label">血压临床分级</div>
+                <div class="val" id="res-bp">--</div>
+              </div>
+              <div class="derived-box">
+                <div class="label">体质指数 BMI</div>
+                <div class="val" id="res-bmi">--</div>
+              </div>
+              <div class="derived-box">
+                <div class="label">脉压差（高压-低压）</div>
+                <div class="val" id="res-pp">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="card">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">SHAP 特征贡献度归因（红=推高 · 青=降低）</div>
+                <div class="chart-meta">量化各项指标对本次风险预测结果的边际影响</div>
+              </div>
+              <button class="btn btn-sm btn-outline" onclick="exportChartPng(pCharts.shap, 'SHAP特征归因')">导出PNG</button>
+            </div>
+            <div id="chart-shap" style="width:100%; height:320px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">个人指标 vs 后台群体均值（6 维对比）</div>
+                <div class="chart-meta">紫色=当前用户 · 蓝色=健康群体 · 红色=患病群体</div>
+              </div>
+              <button class="btn btn-sm btn-outline" onclick="exportChartPng(pCharts.radar, '个人群体雷达对比')">导出PNG</button>
+            </div>
+            <div id="chart-user-radar" style="width:100%; height:320px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size:15px; font-weight:700;">个性化健康干预建议</h3>
+          <ul id="advice-list" class="advice-list">
+            <li style="border-left-color:#94a3b8; color:#64748b;">等待输入数据并运行预测...</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script src="js/predict.js"></script>
+</body>
+</html>

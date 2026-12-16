@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多维可视化大屏 - 心血管疾病风险预测与可视化系统</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span class="nav-brand-dot"></span>
+      <span>心血管疾病风险预测与可视化系统</span>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link active">多维可视化大屏</a>
+      <a href="manage.html" class="nav-link">患者数据管理</a>
+      <a href="predict.html" class="nav-link">风险预测与归因</a>
+    </div>
+    <div class="ws-status">
+      <span id="ws-dot" class="ws-dot"></span>
+      <span id="ws-text">连接后台中...</span>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">多维心血管风险可视化分析大屏</h1>
+        <p class="page-subtitle">支持 6 类高维交互图表（含三维 5 维与二维 4–7 维视图）；后台增删改或导入数据后自动实时刷新</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" id="btn-refresh">立即刷新数据</button>
+      </div>
+    </div>
+
+    <!-- 全局多维交互筛选栏 -->
+    <section class="card filter-bar">
+      <div class="filter-item">
+        <label for="f-gender">性别</label>
+        <select id="f-gender">
+          <option value="">全部</option>
+          <option value="1">女性</option>
+          <option value="2">男性</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="f-age-group">年龄段</label>
+        <select id="f-age-group">
+          <option value="">全部</option>
+          <option value="<40岁">&lt;40岁</option>
+          <option value="40-49岁">40-49岁</option>
+          <option value="50-54岁">50-54岁</option>
+          <option value="55-59岁">55-59岁</option>
+          <option value="60岁及以上">60岁及以上</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="f-bp-level">血压分级</label>
+        <select id="f-bp-level">
+          <option value="">全部</option>
+          <option value="正常">正常</option>
+          <option value="正常高值">正常高值</option>
+          <option value="1级高血压">1级高血压</option>
+          <option value="2级高血压">2级高血压</option>
+          <option value="3级高血压">3级高血压</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="f-chol">胆固醇等级</label>
+        <select id="f-chol">
+          <option value="">全部</option>
+          <option value="1">1 - 正常</option>
+          <option value="2">2 - 偏高</option>
+          <option value="3">3 - 远高于正常</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="f-smoke">吸烟史</label>
+        <select id="f-smoke">
+          <option value="">全部</option>
+          <option value="0">不吸烟</option>
+          <option value="1">吸烟</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="f-cardio">患病状态</label>
+        <select id="f-cardio">
+          <option value="">全部</option>
+          <option value="0">未患病</option>
+          <option value="1">患心血管疾病</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" id="btn-apply-filter">应用筛选</button>
+      <button class="btn btn-outline" id="btn-reset-filter">重置</button>
+    </section>
+
+    <!-- 顶部 4 张高对比度 KPI 卡片 -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">当前筛选样本总量</div>
+        <div class="kpi-value" id="kpi-total">--</div>
+        <div class="kpi-sub" id="kpi-version">数据版本 v1</div>
+      </div>
+      <div class="kpi-card kpi-danger">
+        <div class="kpi-label">心血管疾病患病率</div>
+        <div class="kpi-value" id="kpi-disease-rate">--</div>
+        <div class="kpi-sub" id="kpi-disease-count">患病人数：--</div>
+      </div>
+      <div class="kpi-card kpi-warn">
+        <div class="kpi-label">群体平均收缩压</div>
+        <div class="kpi-value" id="kpi-ap-hi">--</div>
+        <div class="kpi-sub" id="kpi-age-bmi">平均年龄 -- 岁 | 平均 BMI --</div>
+      </div>
+      <div class="kpi-card kpi-purple">
+        <div class="kpi-label">模型高风险人群占比（≥65%）</div>
+        <div class="kpi-value" id="kpi-high-risk-rate">--</div>
+        <div class="kpi-sub" id="kpi-high-risk-count">高风险人数：--</div>
+      </div>
+    </section>
+
+    <!-- 6 种高维可视化视图 -->
+    <section class="chart-grid">
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">1. 3D 生理风险空间分布（三维 · 5 维数据）</div>
+            <div class="chart-meta">X=年龄 · Y=收缩压 · Z=BMI · 颜色=患病状态 · 点大小=胆固醇等级（支持拖拽旋转缩放）</div>
+          </div>
+          <div class="chart-actions">
+            <button class="btn btn-sm btn-outline" id="btn-toggle-rotate">暂停旋转</button>
+            <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.scatter3d, '3D生理风险空间')">导出PNG</button>
+          </div>
+        </div>
+        <div id="chart-3d" class="chart-box"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">2. 多因素平行坐标分析（二维 · 7 维数据）</div>
+            <div class="chart-meta">年龄、BMI、收缩压、舒张压、胆固醇、血糖、运动习惯（可在任意轴上拖拽框选高危亚群）</div>
+          </div>
+          <div class="chart-actions">
+            <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.parallel, '多因素平行坐标')">导出PNG</button>
+          </div>
+        </div>
+        <div id="chart-parallel" class="chart-box"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">3. 血压-体型多维气泡图（二维 · 5 维数据）</div>
+            <div class="chart-meta">X=收缩压 · Y=舒张压 · 气泡大小=BMI · 颜色=患病状态 · 形状=胆固醇等级（支持滚轮缩放）</div>
+          </div>
+          <div class="chart-actions">
+            <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.bubble, '血压体型多维气泡图')">导出PNG</button>
+          </div>
+        </div>
+        <div id="chart-bubble" class="chart-box"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">4. 健康 vs 患病人群画像雷达图（二维 · 6 维数据）</div>
+            <div class="chart-meta">多维对比健康群体（蓝色）与患病群体（红色）的 6 项核心临床指标均值</div>
+          </div>
+          <div class="chart-actions">
+            <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.radar, '人群画像雷达图')">导出PNG</button>
+          </div>
+        </div>
+        <div id="chart-radar" class="chart-box"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">5. 年龄段 × 血压分级 患病率热力矩阵（二维 · 4 维数据）</div>
+            <div class="chart-meta">颜色=患病率(%) · 悬浮含样本数与均BMI（点击任意色块可联动筛选全局视图）</div>
+          </div>
+          <div class="chart-actions">
+            <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.heatmap, '患病率热力矩阵')">导出PNG</button>
+          </div>
+        </div>
+        <div id="chart-heatmap" class="chart-box"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">6. 生活方式与患病流向桑基图（二维 · 5 维数据）</div>
+            <div class="chart-meta">性别 → 吸烟史 → 胆固醇等级 → 运动习惯 → 心血管患病结果</div>
+          </div>
+          <div class="chart-actions">
+            <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.sankey, '生活方式流向桑基图')">导出PNG</button>
+          </div>
+        </div>
+        <div id="chart-sankey" class="chart-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

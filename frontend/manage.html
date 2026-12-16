@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>患者数据管理 - 心血管疾病风险预测与可视化系统</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span class="nav-brand-dot"></span>
+      <span>心血管疾病风险预测与可视化系统</span>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">多维可视化大屏</a>
+      <a href="manage.html" class="nav-link active">患者数据管理</a>
+      <a href="predict.html" class="nav-link">风险预测与归因</a>
+    </div>
+    <div class="ws-status">
+      <span id="ws-dot" class="ws-dot"></span>
+      <span id="ws-text">连接后台中...</span>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">后台患者数据管理中心（增删改查 / CSV 同步）</h1>
+        <p class="page-subtitle">每次新增、编辑、删除或导入 CSV 后，后台实时计算衍生特征与风险分，并自动推送更新至可视化大屏</p>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button class="btn btn-primary" id="btn-open-create">+ 新增患者记录</button>
+        <button class="btn btn-teal" id="btn-open-import">批量导入 CSV</button>
+        <button class="btn btn-outline" id="btn-export-csv">导出当前 CSV</button>
+        <button class="btn btn-danger" id="btn-batch-delete" disabled>批量删除 (<span id="selected-count">0</span>)</button>
+      </div>
+    </div>
+
+    <!-- 检索栏 -->
+    <section class="card filter-bar">
+      <div class="filter-item" style="min-width:110px;">
+        <label for="q-id">记录 ID</label>
+        <input id="q-id" type="number" placeholder="精确 ID" />
+      </div>
+      <div class="filter-item">
+        <label for="q-gender">性别</label>
+        <select id="q-gender">
+          <option value="">全部</option>
+          <option value="1">女性</option>
+          <option value="2">男性</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="q-age-group">年龄段</label>
+        <select id="q-age-group">
+          <option value="">全部</option>
+          <option value="<40岁">&lt;40岁</option>
+          <option value="40-49岁">40-49岁</option>
+          <option value="50-54岁">50-54岁</option>
+          <option value="55-59岁">55-59岁</option>
+          <option value="60岁及以上">60岁及以上</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="q-bp-level">血压分级</label>
+        <select id="q-bp-level">
+          <option value="">全部</option>
+          <option value="正常">正常</option>
+          <option value="正常高值">正常高值</option>
+          <option value="1级高血压">1级高血压</option>
+          <option value="2级高血压">2级高血压</option>
+          <option value="3级高血压">3级高血压</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="q-chol">胆固醇</label>
+        <select id="q-chol">
+          <option value="">全部</option>
+          <option value="1">正常</option>
+          <option value="2">偏高</option>
+          <option value="3">很高</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label for="q-cardio">患病状态</label>
+        <select id="q-cardio">
+          <option value="">全部</option>
+          <option value="0">未患病</option>
+          <option value="1">患病</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" id="btn-search">查询</button>
+      <button class="btn btn-outline" id="btn-reset">重置</button>
+    </section>
+
+    <!-- 数据表 -->
+    <section class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="check-all" /></th>
+              <th>ID</th>
+              <th>年龄</th>
+              <th>性别</th>
+              <th>身高/体重</th>
+              <th>BMI</th>
+              <th>血压 (高压/低压)</th>
+              <th>血压分级</th>
+              <th>胆固醇</th>
+              <th>血糖</th>
+              <th>烟/酒/运动</th>
+              <th>实际患病</th>
+              <th>模型风险分</th>
+              <th>更新时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr><td colspan="15" style="text-align:center; padding:30px; color:#64748b;">正在加载数据...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <div id="page-info">共 0 条记录</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <select id="page-size" class="form-control" style="height:30px; font-size:12px;">
+            <option value="15">15 条/页</option>
+            <option value="30">30 条/页</option>
+            <option value="50">50 条/页</option>
+          </select>
+          <button class="btn btn-sm btn-outline" id="btn-prev">上一页</button>
+          <span id="page-num" style="font-weight:700;">1 / 1</span>
+          <button class="btn btn-sm btn-outline" id="btn-next">下一页</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 新增/编辑弹窗 -->
+  <div class="modal-mask" id="record-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title" style="font-size:16px;">新增患者记录</h3>
+        <button class="btn btn-sm btn-outline" onclick="closeModal('record-modal')">关闭</button>
+      </div>
+      <div class="modal-body">
+        <form id="record-form" class="form-grid">
+          <input type="hidden" id="m-id" />
+          <div class="form-group">
+            <label>年龄（岁，18–100）</label>
+            <input class="form-control" type="number" step="0.1" id="m-age" required min="18" max="100" value="52" />
+          </div>
+          <div class="form-group">
+            <label>性别</label>
+            <select class="form-control" id="m-gender">
+              <option value="1">女性</option>
+              <option value="2">男性</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>身高（cm，120–220）</label>
+            <input class="form-control" type="number" id="m-height" required min="120" max="220" value="168" />
+          </div>
+          <div class="form-group">
+            <label>体重（kg，30–200）</label>
+            <input class="form-control" type="number" step="0.1" id="m-weight" required min="30" max="200" value="72" />
+          </div>
+          <div class="form-group">
+            <label>收缩压 / 高压（70–240）</label>
+            <input class="form-control" type="number" id="m-ap-hi" required min="70" max="240" value="135" />
+          </div>
+          <div class="form-group">
+            <label>舒张压 / 低压（40–150）</label>
+            <input class="form-control" type="number" id="m-ap-lo" required min="40" max="150" value="85" />
+          </div>
+          <div class="form-group">
+            <label>胆固醇等级</label>
+            <select class="form-control" id="m-chol">
+              <option value="1">1 - 正常</option>
+              <option value="2">2 - 偏高</option>
+              <option value="3">3 - 远高于正常</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>血糖等级</label>
+            <select class="form-control" id="m-gluc">
+              <option value="1">1 - 正常</option>
+              <option value="2">2 - 偏高</option>
+              <option value="3">3 - 远高于正常</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>是否吸烟</label>
+            <select class="form-control" id="m-smoke">
+              <option value="0">否</option>
+              <option value="1">是</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>是否饮酒</label>
+            <select class="form-control" id="m-alco">
+              <option value="0">否</option>
+              <option value="1">是</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>是否规律运动</label>
+            <select class="form-control" id="m-active">
+              <option value="1">是</option>
+              <option value="0">否</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>是否确诊心血管疾病</label>
+            <select class="form-control" id="m-cardio">
+              <option value="0">否（未患病）</option>
+              <option value="1">是（患病）</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('record-modal')">取消</button>
+        <button class="btn btn-primary" id="btn-save-record">保存并同步更新</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CSV 导入弹窗 -->
+  <div class="modal-mask" id="import-modal">
+    <div class="modal-dialog" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 style="font-size:16px;">批量导入 CSV 数据文件</h3>
+        <button class="btn btn-sm btn-outline" onclick="closeModal('import-modal')">关闭</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="form-group">
+          <label>选择 CSV 文件（支持逗号或分号分隔）</label>
+          <input type="file" id="csv-file" accept=".csv" class="form-control" style="padding-top:6px;" />
+        </div>
+        <div class="form-group">
+          <label>导入模式</label>
+          <select id="csv-mode" class="form-control">
+            <option value="append">追加到现有数据库（推荐）</option>
+            <option value="replace">替换全部现有数据</option>
+          </select>
+        </div>
+        <p style="font-size:12px; color:#64748b;">
+          需包含标准字段：age/age_years, gender, height, weight, ap_hi, ap_lo, cholesterol, gluc, smoke, alco, active, cardio。导入完成后大屏将自动刷新。
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('import-modal')">取消</button>
+        <button class="btn btn-teal" id="btn-do-import">开始导入</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/manage.js"></script>
+</body>
+</html>
