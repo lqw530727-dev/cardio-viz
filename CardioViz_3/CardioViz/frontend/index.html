@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN" data-theme="dark">
+<head>
+<script>
+try {
+  const stored = localStorage.getItem("cv-theme");
+  if (stored === "dark" || stored === "light") document.documentElement.dataset.theme=stored;
+} catch {}
+</script>
+<style>html{background-color:#f1f6fa;color-scheme:light}html[data-theme="dark"]{background-color:#091323;color-scheme:dark}</style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="#0b1220" name="theme-color"/>
+<title>心血管疾病风险预测与可视化系统 - 数据分析大屏</title>
+<link href="css/style.css" rel="stylesheet"/>
+<script src="js/echarts.min.js"></script>
+
+</head>
+<body class="dashboard-page">
+<section aria-labelledby="welcome-title" class="welcome-cover" id="welcome-cover">
+<div class="welcome-orbit orbit-one"></div><div class="welcome-orbit orbit-two"></div><div class="welcome-grid"></div>
+<div aria-hidden="true" class="welcome-particles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="welcome-content">
+<div class="welcome-brand"><span class="welcome-brand-icon"><svg aria-hidden="true" viewbox="0 0 48 48"><path d="M24 39S6 28.5 6 16.5C6 8.8 15 5 24 15c9-10 18-6.2 18 1.5C42 28.5 24 39 24 39Z" fill="none" stroke="currentColor" stroke-width="2.4"></path><path d="M8 23h9l4-8 6 17 5-9h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"></path></svg></span><span>CardioViz</span></div>
+<div class="welcome-kicker"><span></span> CARDIOVASCULAR INTELLIGENCE PLATFORM</div>
+<h1 id="welcome-title">让健康数据<br/><em>看得见 · 可分析 · 有洞察</em></h1>
+<p class="welcome-description">心血管疾病风险预测与多维可视化分析平台<br/>融合数据探索、智能预测与可解释分析，发现数据背后的健康线索。</p>
+<div class="welcome-features"><span>多维数据可视化</span><span>AI 风险预测</span><span>实时数据同步</span></div>
+<button class="welcome-enter" id="welcome-enter" type="button"><span>进入分析平台</span><b aria-hidden="true">→</b></button>
+<div class="welcome-footnote"><span class="welcome-live-dot"></span> SYSTEM READY <i></i> CARDIOVIZ · 3.4</div>
+</div>
+<div aria-hidden="true" class="welcome-visual">
+<div class="visual-ring ring-a"></div><div class="visual-ring ring-b"></div><div class="visual-ring ring-c"></div>
+<div class="heart-core"><svg viewbox="0 0 220 190"><defs><lineargradient id="heartStroke" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#62d9ff"></stop><stop offset="1" stop-color="#38bdf8"></stop></lineargradient><filter id="heartGlow"><fegaussianblur result="blur" stddeviation="5"></fegaussianblur><femerge><femergenode in="blur"></femergenode><femergenode in="SourceGraphic"></femergenode></femerge></filter></defs><path d="M110 166S22 114 22 57C22 16 72 5 110 55 148 5 198 16 198 57c0 57-88 109-88 109Z" fill="rgba(25,143,194,.10)" filter="url(#heartGlow)" stroke="url(#heartStroke)" stroke-width="2.5"></path><path class="ecg-line" d="M20 92h42l15-29 23 72 19-43 13 0 10-18 13 18h45" fill="none" stroke="#8be7ff" stroke-dasharray="260" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"></path></svg></div>
+<div class="visual-label label-top"><span></span> LIVE HEALTH INSIGHTS</div><div class="visual-label label-bottom">DATA · MODEL · INSIGHT</div>
+<div class="visual-metric metric-one"><small>DATA DIMENSIONS</small><strong>11+</strong><span>健康特征维度</span></div>
+<div class="visual-metric metric-two"><small>ANALYTICS</small><strong>3D</strong><span>多维交互分析</span></div>
+</div>
+<button class="welcome-skip" id="welcome-skip" type="button">跳过动画 <span>↗</span></button>
+</section>
+  <nav aria-label="主导航" class="navbar">
+<a aria-label="CardioViz 首页" class="nav-brand" href="index.html">
+<span aria-hidden="true" class="nav-brand-mark">
+<svg aria-hidden="true" viewbox="0 0 40 40"><path d="M20 33S5 24.2 5 14.2C5 8.1 12.4 5.1 20 13.1c7.6-8 15-5 15 1.1C35 24.2 20 33 20 33Z" fill="none" stroke="currentColor" stroke-width="2.2"></path><path d="M7 20h8l3-6 5 13 4-7h6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
+</span>
+<span class="nav-brand-copy"><strong>CardioViz</strong><small>心血管疾病智能分析平台</small></span>
+</a>
+<div class="nav-links">
+<a aria-current="page" class="nav-link active" href="index.html">数据分析大屏</a>
+<a class="nav-link" href="manage.html">患者数据管理</a>
+<a class="nav-link" href="predict.html">风险预测</a>
+<a class="nav-link" href="guide.html">使用指南</a>
+</div>
+<div class="nav-utilities"><button class="btn" id="theme-switch" type="button" aria-label="切换深浅主题"></button><div class="ws-status" title="后台实时连接状态">
+<span class="ws-dot" id="ws-dot"></span>
+<span id="ws-text">连接后台中...</span>
+</div>
+</div></nav>
+<main class="container dashboard-container">
+<header class="page-header dashboard-hero">
+<div class="hero-copy">
+<div class="eyebrow"><span class="eyebrow-mark"></span> CARDIOVASCULAR HEALTH · DATA INSIGHTS</div>
+<h1 class="page-title">心血管健康数据分析</h1>
+<p class="page-subtitle">按人群筛选样本，观察生理指标、生活方式与患病率之间的关系。</p>
+</div>
+<div class="hero-actions">
+<button class="btn btn-teal" id="stream">▷ 数据流演示</button>
+<button class="btn btn-outline" id="compare" hidden>对比导入前后</button>
+<button class="btn btn-outline" disabled id="btn-export-report" type="button">导出分析 PDF</button>
+<button class="btn btn-primary" id="btn-refresh">
+<span aria-hidden="true" class="btn-icon">↻</span>
+          刷新数据
+        </button>
+</div>
+</header>
+<!-- 全局多维交互筛选栏：保留原有控件 ID，确保 dashboard.js 接口不变 -->
+<section class="card filter-bar dashboard-filter">
+<div class="filter-item">
+<label for="f-gender">性别</label>
+<select id="f-gender">
+<option value="">全部</option>
+<option value="1">女性</option>
+<option value="2">男性</option>
+</select>
+</div>
+<div class="filter-item">
+<label for="f-age-group">年龄段</label>
+<select id="f-age-group">
+<option value="">全部</option>
+<option value="&lt;40岁">&lt;40岁</option>
+<option value="40-49岁">40-49岁</option>
+<option value="50-54岁">50-54岁</option>
+<option value="55-59岁">55-59岁</option>
+<option value="60岁及以上">60岁及以上</option>
+</select>
+</div>
+<div class="filter-item">
+<label for="f-bp-level">血压分级</label>
+<select id="f-bp-level">
+<option value="">全部</option>
+<option value="正常">正常</option>
+<option value="正常高值">正常高值</option>
+<option value="1级高血压">1级高血压</option>
+<option value="2级高血压">2级高血压</option>
+<option value="3级高血压">3级高血压</option>
+</select>
+</div>
+<div class="filter-item">
+<label for="f-chol">胆固醇等级</label>
+<select id="f-chol">
+<option value="">全部</option>
+<option value="1">1 - 正常</option>
+<option value="2">2 - 偏高</option>
+<option value="3">3 - 远高于正常</option>
+</select>
+</div>
+<div class="filter-item">
+<label for="f-smoke">吸烟史</label>
+<select id="f-smoke">
+<option value="">全部</option>
+<option value="0">不吸烟</option>
+<option value="1">吸烟</option>
+</select>
+</div>
+<div class="filter-item">
+<label for="f-cardio">患病状态</label>
+<select id="f-cardio">
+<option value="">全部</option>
+<option value="0">未患病</option>
+<option value="1">患心血管疾病</option>
+</select>
+</div>
+<div class="filter-actions">
+<button class="btn btn-primary" id="btn-apply-filter">应用筛选</button>
+<button class="btn btn-outline" id="btn-reset-filter">重置条件</button>
+</div>
+<div aria-live="polite" class="filter-summary" id="filter-summary">
+<span class="filter-summary-label">当前范围</span>
+<span class="filter-chip is-default">全部样本</span>
+</div>
+</section>
+<!-- KPI：保留原有 ID，dashboard.js 继续负责填充真实接口数据 -->
+<section class="section-block">
+<div class="kpi-grid">
+<div class="kpi-card kpi-total">
+<div class="kpi-topline">
+<span class="kpi-label">样本总数</span>
+<span aria-hidden="true" class="kpi-icon">▦</span>
+</div>
+<div class="kpi-value" id="kpi-total">--</div>
+<div class="kpi-sub" id="kpi-version">正在读取全量记录</div>
+</div>
+<div class="kpi-card kpi-danger">
+<div class="kpi-topline">
+<span class="kpi-label">心血管疾病患病率</span>
+<span aria-hidden="true" class="kpi-icon">♡</span>
+</div>
+<div class="kpi-value" id="kpi-disease-rate">--</div>
+<div class="kpi-sub" id="kpi-disease-count">患病样本：-- 人</div>
+</div>
+<div class="kpi-card kpi-warn">
+<div class="kpi-topline">
+<span class="kpi-label">群体平均收缩压</span>
+<span aria-hidden="true" class="kpi-icon">⌁</span>
+</div>
+<div class="kpi-value" id="kpi-ap-hi">--</div>
+<div class="kpi-sub" id="kpi-age-bmi">平均年龄 -- 岁 | 平均 BMI --</div>
+</div>
+<div class="kpi-card kpi-purple">
+<div class="kpi-topline">
+<span class="kpi-label">高风险占比 · ≥65%</span>
+<span aria-hidden="true" class="kpi-icon">⌖</span>
+</div>
+<div class="kpi-value" id="kpi-high-risk-rate">--</div>
+<div class="kpi-sub" id="kpi-high-risk-count">高风险样本：-- 人</div>
+</div>
+</div>
+</section>
+<div id="data-notice" class="notice" role="status" hidden></div>
+<div class="notice" id="stream-info" hidden></div>
+<section id="drift" class="card" hidden>
+<div class="row"><h2>导入前后对比</h2><button class="btn btn-sm btn-outline" id="hide-drift">收起</button></div>
+<p id="drift-title"></p><div id="drift-stats"></div><div class="chart-box" id="drift-chart"></div>
+</section>
+<section id="explore" data-chart="explorer" aria-labelledby="explorer-title" class="section-block explorer-section">
+<div class="section-heading">
+<div><h2 id="explorer-title">自定义多维数据探索</h2><p>基于当前筛选样本，自由组合坐标、颜色与点大小，探索不同健康指标之间的关系。</p></div>
+<span class="section-index">CUSTOM EXPLORER</span>
+</div>
+<div class="card explorer-card">
+<div class="explorer-controls">
+<label class="filter-item"><span>X 轴指标</span><select id="explore-x"><option value="0">年龄（岁）</option><option value="1">收缩压（mmHg）</option><option selected="" value="2">BMI</option><option value="5">模型风险分（%）</option><option value="4">胆固醇等级</option></select></label>
+<label class="filter-item"><span>Y 轴指标</span><select id="explore-y"><option value="0">年龄（岁）</option><option selected="" value="1">收缩压（mmHg）</option><option value="2">BMI</option><option value="5">模型风险分（%）</option><option value="4">胆固醇等级</option></select></label>
+<label class="filter-item"><span>颜色维度</span><select id="explore-color"><option selected="" value="3">患病状态</option><option value="4">胆固醇等级</option></select></label>
+<label class="filter-item"><span>点大小</span><select id="explore-size"><option selected="" value="4">胆固醇等级</option><option value="2">BMI</option><option value="5">模型风险分</option></select></label>
+<button class="btn btn-primary" id="btn-explore-update" type="button">更新探索图</button>
+</div>
+<div class="chart-meta" id="explore-count">等待数据加载</div>
+<div class="chart-box explorer-chart" id="chart-explorer"></div>
+<p class="chart-footnote">提示：探索图使用当前筛选范围的抽样记录；切换维度不会修改数据库。点击散点可按患病状态联动筛选大屏。</p>
+</div>
+</section>
+<section class="section-block chart-section">
+<div class="section-heading chart-index">
+  <div class="chart-index-title"><h2>多维数据可视化</h2><a href="#explore">↑ 自定义探索</a></div>
+  <nav class="jump" aria-label="图表快速导航">
+    <a href="#space"><span>01</span>风险空间</a>
+    <a href="#terrain"><span>02</span>风险地形</a>
+    <a href="#distribution"><span>03</span>分布对比</a>
+    <a href="#matrix"><span>04</span>热力矩阵</a>
+    <a href="#bubble"><span>05</span>体型气泡</a>
+    <a href="#radar"><span>06</span>人群画像</a>
+    <a href="#flow"><span>07</span>生活流向</a>
+    <a href="#motion"><span>08</span>动态气泡</a>
+  </nav>
+</div>
+<div class="chart-grid">
+<div class="card chart-card" id="space" data-chart="scatter3d">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">01</span>
+<div>
+<div class="chart-title">3D 生理风险空间分布</div>
+<div class="chart-meta">X 年龄　Y 收缩压　Z BMI　色 患病状态　大小 胆固醇</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline" id="btn-toggle-rotate">暂停旋转</button>
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.scatter3d, '3D生理风险空间')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-box" id="chart-3d"></div>
+<div class="chart-footnote">拖动旋转 · 滚轮缩放 · 双击复位 · 点击样本按患病状态筛选</div>
+</div>
+
+<div class="card chart-card" id="terrain" data-chart="terrain">
+<div class="chart-header"><div class="chart-heading-copy"><span class="chart-number">02</span>
+<div><div class="chart-title">3D 生理风险地形图</div><div class="chart-meta">X 年龄段　Y 收缩压　Z 患病率　色 风险分　动效 胆固醇</div></div></div>
+<div class="chart-actions"><button class="btn btn-sm btn-outline" id="land-spin">暂停旋转</button>
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.terrain,'3D风险地形')">导出 PNG</button></div></div>
+<div class="chart-box" id="chart-terrain"></div>
+<div class="player"><button class="btn btn-sm" id="chol-play">▷ 演进</button>
+<div class="scale"><input type="range" id="chol-range" min="1" max="3" step="1" value="1" aria-label="地形图胆固醇等级"><div><span>正常</span><span>偏高</span><span>很高</span></div></div>
+<b id="chol-label">正常</b></div><div class="chart-footnote" id="terrain-info"></div></div>
+
+<div class="card chart-card wide" id="distribution" data-chart="distribution">
+<div class="chart-header">
+  <div class="chart-heading-copy">
+    <span class="chart-number">03</span>
+    <div><div class="chart-title">多指标分布对比分析</div>
+    <div class="chart-meta">分裂小提琴图 · 4 项连续指标　｜　100% 堆叠条形图 · 3 项离散因子</div></div>
+  </div>
+  <div class="chart-actions">
+    <div class="dist-legend"><span>未患病 <b id="dist-healthy">—</b></span><span>患心血管疾病 <b id="dist-disease">—</b></span></div>
+    <button class="btn btn-sm btn-outline" id="distribution-scale" aria-pressed="false">完整范围</button>
+    <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.distribution,'多指标分布对比分析')">导出 PNG</button>
+  </div>
+</div>
+<div class="chart-box" id="chart-distribution"></div>
+<div class="chart-footnote">左青右红，宽度表示组内密度。白点为中位数，箱体为四分位区间，线段为第 5 至第 95 百分位。默认聚焦主要分布，统计包含全部筛选样本。悬停查看详情。</div>
+</div>
+
+<div class="card chart-card" id="matrix" data-chart="heatmap">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">04</span>
+<div>
+<div class="chart-title">年龄段 × 血压分级患病率热力矩阵</div>
+<div class="chart-meta">X 年龄段　Y 综合血压分级　色 患病率　悬停 人数与 BMI</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.heatmap, '患病率热力矩阵')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-box" id="chart-heatmap"></div>
+<div class="heatmap-static-legend" aria-label="患病率颜色范围">
+  <span>低 <b id="heatmap-legend-min">0%</b></span>
+  <span class="heatmap-static-gradient"></span>
+  <span>高 <b id="heatmap-legend-max">100%</b></span>
+</div>
+<div class="chart-footnote">由深蓝到浅青表示患病率升高。点击色块可联动筛选。</div>
+</div>
+
+<div class="card chart-card" id="bubble" data-chart="bubble">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">05</span>
+<div>
+<div class="chart-title">血压-体型多维气泡图</div>
+<div class="chart-meta">X 收缩压　Y 舒张压　大小 BMI　色 患病状态　形 胆固醇</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.bubble, '血压体型多维气泡图')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-box" id="chart-bubble"></div>
+<div class="chart-footnote">胆固醇分级　● 正常　▲ 偏高　◆ 很高　·　点击气泡筛选患病状态</div>
+</div>
+
+<div class="card chart-card" id="radar" data-chart="radar">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">06</span>
+<div>
+<div class="chart-title">健康与患病人群画像雷达图</div>
+<div class="chart-meta">径向 六项指标均值　色 患病状态</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.radar, '人群画像雷达图')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-box" id="chart-radar"></div>
+</div>
+
+<div class="card chart-card" id="flow" data-chart="sankey">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">07</span>
+<div>
+<div class="chart-title">生活方式与患病流向桑基图</div>
+<div class="chart-meta">节点 性别 / 吸烟 / 胆固醇 / 运动 / 患病　流宽 人数</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.sankey, '生活方式流向桑基图')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-box" id="chart-sankey"></div>
+</div>
+
+<div class="card chart-card wide" id="motion" data-chart="motion">
+<div class="chart-header"><div class="chart-heading-copy"><span class="chart-number">08</span>
+<div><div class="chart-title">生活方式演进动态气泡图</div><div class="chart-meta">X 平均收缩压　Y 平均 BMI　气泡面积 样本人数　色 生活方式　动效 年龄</div></div></div>
+<div class="chart-actions"><select id="motion-mode" aria-label="气泡数据来源"><option value="real">实测分组 · 当前筛选</option><option value="demo">演示轨迹 · 合成</option></select>
+<button class="btn btn-sm btn-outline" id="trail">隐藏轨迹</button><button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.motion,'生活方式演进')">导出 PNG</button></div></div>
+<div class="chart-box" id="chart-motion"></div>
+<div class="player"><button class="btn" id="age-play">▷ 播放</button><div class="scale"><input type="range" id="age-range" min="30" max="65" step="1" value="55" aria-label="演进年龄">
+<div><span>30</span><span>35</span><span>40</span><span>45</span><span>50</span><span>55</span><span>60</span><span>65</span></div></div><b id="age-label">55 岁</b></div>
+<div id="motion-groups" aria-live="off"></div>
+<div class="chart-footnote" id="motion-note"></div></div>
+</div>
+</section>
+<footer class="dashboard-footer">
+<span>心血管疾病风险预测与可视化系统</span>
+<span>数据分析仅用于课程项目展示与模型研究，不替代专业医疗诊断。</span>
+</footer>
+</main>
+<script src="js/common.js"></script>
+<script src="js/cohort.js"></script>
+<script src="js/visuals.js"></script><script src="js/motion.js"></script>
+<script src="js/distribution.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>
+

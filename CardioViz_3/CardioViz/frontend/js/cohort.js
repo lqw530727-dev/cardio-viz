@@ -1,0 +1,111 @@
+/* 原导出接口包含全量 BMI、风险分与生活方式。仅在本页内存中分析明细。 */
+const Cohort = (() => {
+  const ages = ["<40岁","40-49岁","50-54岁","55-59岁","60岁及以上"];
+  const levels = ["正常","正常高值","1级高血压","2级高血压","3级高血压"];
+  const chol = ["正常","偏高","很高"];
+  const fields = "age_years gender height weight ap_hi ap_lo cholesterol gluc smoke alco active cardio".split(" ");
+  const ageBin = a => a<40?0:a<50?1:a<55?2:a<60?3:4;
+  const systolicBin = s => s<120?0:s<140?1:s<160?2:s<180?3:4;
+  const round = (n,d=2) => Number(n.toFixed(d));
+  const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
+  let pending;
+  function load(force=false) {
+    if (force || !pending) {
+      const promise = fetch(API_BASE + "/api/records/export/csv",{cache:"no-store"}).then(async res=>{
+        if(!res.ok) throw Error("全量数据读取失败，HTTP "+res.status);
+        const lines=(await res.text()).trim().split(/[\r\n]+/);
+        // 系统导出为固定数值、分级及时间列，无内嵌逗号。
+        if(!lines[0])return [];
+        const names=lines.shift().replace(/"/g,"").split(",");
+        const keys=["id",...fields,"bmi","bp_level","age_group","risk_score"];
+        const indices=keys.map(k=>names.indexOf(k));
+        if(indices.includes(-1)) throw Error("导出接口缺少统计字段");
+        return lines.filter(Boolean).map(line=>{
+          const v=line.replace(/"/g,"").split(",");
+          const row={};
+          for(let i=0;i<keys.length;i++){
+            const name=keys[i], val=v[indices[i]];
+            row[name]=name==="bp_level"||name==="age_group"?val:Number(val);
+          }
+          return row;
+        });
+      });
+      pending=promise;
+      promise.catch(()=>{if(pending===promise) pending=null});
+    }
+    return pending;
+  }
+  function filter(rows,params) {
+    const entries=Array.from(params).filter(([k,v])=>v!==""&&!["page","page_size","sample_size"].includes(k));
+    if(!entries.length) return rows;
+    return rows.filter(row=>entries.every(([k,v])=>k==="min_age"?row.age_years>=+v:k==="max_age"?row.age_years<=+v:String(row[k==="record_id"?"id":k])===v));
+  }
+  function summary(rows) {
+    const n=rows.length;
+    let disease=0,hi=0,risk=0,age=0,bmi=0,high=0;
+    const dist=ages.map(()=>0), bp=levels.map(()=>0);
+    for(const r of rows) {
+      disease+=r.cardio; hi+=r.ap_hi; risk+=r.risk_score; age+=r.age_years; bmi+=r.bmi;
+      high+=Number(r.risk_score>=65); dist[ageBin(r.age_years)]++; bp[systolicBin(r.ap_hi)]++;
+    }
+    const mean=(x,d=2)=>n?round(x/n,d):null;
+    return {total_count:n,disease_count:disease,disease_rate:mean(100*disease),avg_age:mean(age,1),
+      avg_bmi:mean(bmi),avg_ap_hi:mean(hi,2),avg_risk:mean(risk),high_risk_count:high,
+      high_risk_rate:mean(100*high),dist:dist.map(x=>mean(x*100)),bp:bp.map(x=>mean(x*100))};
+  }
+  // 从现有联合分布有放回抽样，再扰动连续字段。演示流保留源样本的分值作为近似。
+  function generate(rows,count,senior=false,stream=false) {
+    const pool=senior?rows.filter(r=>r.age_years>=60&&(!stream||r.cardio===1)):rows;
+    if(!pool.length)throw Error("没有可抽样的记录，请更换人群或先导入数据");
+    const noise=k=>Math.round((Math.random()+Math.random()-1)*k);
+    return Array.from({length:count},(_,i)=>{
+      const source=pool[Math.floor(Math.random()*pool.length)];
+      const row={...source,id:-(i+1)};
+      row.age_years=clamp(round(row.age_years+noise(10)/10,1),senior?60:18,100);
+      row.height=clamp(row.height+noise(2),120,220);
+      row.weight=clamp(round(row.weight+noise(20)/10,1),30,200);
+      row.ap_lo=clamp(row.ap_lo+noise(3),40,150);
+      row.ap_hi=clamp(row.ap_hi+noise(5),Math.max(70,row.ap_lo+1),240);
+      row.bmi=round(row.weight/(row.height/100)**2);
+      row.age_group=ages[ageBin(row.age_years)];
+      const d=row.ap_lo;
+      row.bp_level=levels[Math.max(systolicBin(row.ap_hi),d<80?0:d<90?1:d<100?2:d<110?3:4)];
+      return row;
+    });
+  }
+  const toCSV=rows=>[fields.join(","),...rows.map(r=>fields.map(k=>r[k]).join(","))].join("\r\n");
+  function matrix(rows,terrain=false) {
+    const bins=Array.from({length:25},(_,i)=>({x:i%5,y:Math.floor(i/5),n:0,rate:0,risk:0,bmi:0}));
+    for(const r of rows){
+      const b=bins[ageBin(r.age_years)+5*(terrain?systolicBin(r.ap_hi):levels.indexOf(r.bp_level))];
+      if(!b)continue;
+      b.n++; b.rate+=r.cardio*100; b.risk+=r.risk_score; b.bmi+=r.bmi;
+    }
+    for(const b of bins)if(b.n) for(const k of ["rate","risk","bmi"]) b[k]=round(b[k]/b.n);
+    return bins;
+  }
+  function analytics(rows) {
+    const sample=[], links=new Map(), groups=[Array(7).fill(0),Array(7).fill(0)];
+    const step=Math.max(1,rows.length/1200);
+    for(let i=0; i<rows.length && sample.length<1200; i+=step) sample.push(rows[Math.floor(i)]);
+    for(const r of rows) {
+      const a=groups[r.cardio];
+      a[0]+=r.age_years; a[1]+=r.bmi; a[2]+=r.ap_hi; a[3]+=r.ap_lo; a[4]+=r.cholesterol; a[5]+=r.gluc; a[6]++;
+      const path=[r.gender===1?"女性":"男性",r.smoke?"吸烟":"不吸烟","胆固醇"+chol[r.cholesterol-1],r.active?"规律运动":"缺乏运动",r.cardio?"患心血管疾病":"未患病"];
+      for(let i=1;i<path.length;i++){
+        const k=path[i-1]+"|"+path[i]; links.set(k,(links.get(k)||0)+1);
+      }
+    }
+    const mean=g=>g.slice(0,6).map(v=>g[6]?round(v/g[6]):null);
+    return {
+      overview:summary(rows),
+      scatter_3d:sample.map(r=>[r.age_years,r.ap_hi,r.bmi,r.cardio,r.cholesterol,r.risk_score,r.id]),
+      bubble:sample.map(r=>[r.ap_hi,r.ap_lo,r.bmi,r.cardio,r.cholesterol,r.age_years,r.id]),
+      radar:{indicators:["年龄 (岁)","BMI","收缩压","舒张压","胆固醇","血糖"].map((name,i)=>({name,max:[75,40,180,110,3,3][i]})),healthy:mean(groups[0]),disease:mean(groups[1])},
+      heatmap:{x_labels:ages,y_labels:levels,data:matrix(rows).filter(b=>b.n).map(b=>[b.x,b.y,b.rate,b.n,b.bmi])},
+      sankey:{nodes:[...new Set([...links.keys()].flatMap(k=>k.split("|")))].map(name=>({name})),
+        links:Array.from(links,([k,value])=>({source:k.split("|")[0],target:k.split("|")[1],value}))}
+    };
+  }
+  return {ages,levels,chol,fields,load,invalidate(){pending=null},filter,summary,generate,toCSV,analytics,matrix,clamp,round};
+})();
