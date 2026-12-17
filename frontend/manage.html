@@ -1,10 +1,18 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
+<script>
+try {
+  const stored = localStorage.getItem("cv-theme");
+  if (stored === "dark" || stored === "light") document.documentElement.dataset.theme=stored;
+} catch {}
+</script>
+<style>html{background-color:#f1f6fa;color-scheme:light}html[data-theme="dark"]{background-color:#091323;color-scheme:dark}</style>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>患者数据管理 - 心血管疾病风险预测与可视化系统</title>
   <link rel="stylesheet" href="css/style.css" />
+
 </head>
 <body class="manage-page">
   <nav class="navbar" aria-label="主导航">
@@ -20,11 +28,11 @@
       <a href="predict.html" class="nav-link">风险预测</a>
       <a href="guide.html" class="nav-link">使用指南</a>
     </div>
-    <div class="ws-status" title="后台实时连接状态">
+    <div class="nav-utilities"><button class="btn" id="theme-switch" type="button" aria-label="切换深浅主题"></button><div class="ws-status" title="后台实时连接状态">
       <span id="ws-dot" class="ws-dot"></span>
       <span id="ws-text">连接后台中...</span>
     </div>
-  </nav>
+  </div></nav>
 
   <main class="container">
     <div class="page-header">
@@ -35,24 +43,24 @@
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         <button class="btn btn-primary" id="btn-open-create">+ 新增患者记录</button>
-        <button class="btn btn-teal" id="btn-open-import">批量导入 CSV</button>
-        <button class="btn btn-outline" id="btn-export-csv">导出当前 CSV</button>
-        <button class="btn btn-danger" id="btn-batch-delete" disabled>批量删除 (<span id="selected-count">0</span>)</button>
+        <button class="btn btn-teal" id="btn-open-import">导入 / 生成数据</button>
+        <button class="btn btn-outline" id="btn-export-csv">导出全部 CSV</button>
+        
       </div>
     </div>
 
     <section class="manage-stats-grid" aria-label="数据管理概览">
       <article class="manage-stat-card"><span>符合条件的记录</span><strong id="manage-total">--</strong><small>当前查询结果总数</small></article>
-      <article class="manage-stat-card"><span>当前页患病样本</span><strong id="manage-disease">--</strong><small>仅统计当前页记录</small></article>
-      <article class="manage-stat-card"><span>当前页未患病样本</span><strong id="manage-healthy">--</strong><small>仅统计当前页记录</small></article>
-      <article class="manage-stat-card"><span>当前页平均风险分</span><strong id="manage-risk">--</strong><small>模型输出均值</small></article>
+      <article class="manage-stat-card"><span>患病样本</span><strong id="manage-disease">--</strong><small id="manage-healthy">未患病 —</small></article>
+      <article class="manage-stat-card"><span>患病率</span><strong id="manage-rate">--</strong><small>全部筛选结果</small></article>
+      <article class="manage-stat-card"><span>平均模型风险分</span><strong id="manage-risk">--</strong><small id="manage-high">高风险 —</small></article>
     </section>
 
     <!-- 检索栏 -->
     <section class="card filter-bar manage-filter-card">
       <div class="filter-item" style="min-width:110px;">
         <label for="q-id">记录 ID</label>
-        <input id="q-id" type="number" placeholder="精确 ID" />
+        <input id="q-id" min="1" step="1" type="number" placeholder="精确 ID" />
       </div>
       <div class="filter-item">
         <label for="q-gender">性别</label>
@@ -101,17 +109,31 @@
           <option value="1">患病</option>
         </select>
       </div>
+      <div class="filter-item"><label for="q-smoke">吸烟状态</label><select id="q-smoke">
+        <option value="">全部</option><option value="0">不吸烟</option><option value="1">吸烟</option></select></div>
+      <div class="filter-item age-interval"><label for="q-min">年龄范围（岁）</label>
+        <div><input type="number" min="18" max="100" step=".1" placeholder="最低" id="q-min" aria-label="最低年龄"><span>–</span>
+        <input type="number" min="18" max="100" step=".1" placeholder="最高" id="q-max" aria-label="最高年龄"></div>
+      </div>
       <button class="btn btn-primary" id="btn-search">查询</button>
       <button class="btn btn-outline" id="btn-reset">重置</button>
     </section>
 
     <!-- 数据表 -->
     <section class="card">
+      <div class="selection-bar">
+        <div class="selection-actions">
+          <button id="select-matches" type="button" class="btn btn-sm btn-outline" disabled>全选筛选结果</button>
+          <button id="clear-selected" type="button" class="btn btn-sm btn-outline" disabled>清空选择</button>
+        </div>
+        <span id="selection-summary" role="status">表头勾选本页，单条勾选可跨页保留</span>
+        <button class="btn btn-danger" id="btn-batch-delete" disabled>批量删除 (<span id="selected-count">0</span>)</button>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th><input type="checkbox" id="check-all" /></th>
+              <th><label class="page-checkbox"><input type="checkbox" id="check-all" disabled /> 本页</label></th>
               <th>ID</th>
               <th>年龄</th>
               <th>性别</th>
@@ -149,6 +171,17 @@
       </div>
     </section>
   </main>
+
+  <dialog id="delete-confirm" class="card" aria-labelledby="delete-title">
+    <h2 id="delete-title">确认批量删除</h2>
+    <p id="delete-scope"></p>
+    <p id="delete-detail"></p>
+    <p>此操作会同步更新大屏，删除后无法在页面内撤销。</p>
+    <div class="selection-actions">
+      <button class="btn btn-outline" id="delete-cancel" autofocus>取消</button>
+      <button class="btn btn-danger" id="delete-submit">确认删除</button>
+    </div>
+  </dialog>
 
   <!-- 新增/编辑弹窗 -->
   <div class="modal-mask" id="record-modal">
@@ -242,17 +275,23 @@
 
   <!-- CSV 导入弹窗 -->
   <div class="modal-mask" id="import-modal">
-    <div class="modal-dialog" style="max-width:480px;">
+    <div class="modal-dialog" style="max-width:780px;">
       <div class="modal-header">
-        <h3 style="font-size:16px;">批量导入 CSV 数据文件</h3>
+        <h3 style="font-size:16px;">导入 / 生成数据</h3>
         <button class="btn btn-sm btn-outline" onclick="closeModal('import-modal')">关闭</button>
       </div>
       <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
         <div class="form-group">
-          <label>选择 CSV 文件（支持逗号或分号分隔）</label>
+          <label for="csv-file">选择 CSV 文件（支持逗号或分号分隔）</label>
           <input type="file" id="csv-file" accept=".csv" class="form-control" style="padding-top:6px;" />
         </div>
-        <div class="csv-preview" id="csv-preview" hidden aria-live="polite"></div>
+        <div class="inset">
+<div class="row"><h3>生成模拟样本</h3><small>按原始记录联合抽样，扰动连续指标</small></div>
+<div class="generator"><label>数量<input type="number" id="gen-size" min="1" max="10000" value="500"></label>
+<label>抽样范围<select id="gen-type"><option value="all">全体样本</option><option value="senior">60 岁及以上</option></select></label>
+<button class="btn btn-primary" id="generate">生成并预览</button><button class="btn btn-outline" id="download-gen" disabled>下载 CSV</button></div>
+</div><div id="file-status" role="status"></div>
+<div class="csv-preview"  id="csv-preview" hidden aria-live="polite"></div>
         <div class="form-group">
           <label>导入模式</label>
           <select id="csv-mode" class="form-control">
@@ -273,6 +312,7 @@
 
   <footer class="manage-footer">CardioViz · 患者数据管理 <span>数据仅用于课程项目分析与展示</span></footer>
   <script src="js/common.js"></script>
+<script src="js/cohort.js"></script>
   <script src="js/manage.js"></script>
 </body>
 </html>

@@ -1,19 +1,13 @@
 const charts = {
   scatter3d: null,
-  parallel: null,
+  distribution: null,
   bubble: null,
   radar: null,
   heatmap: null,
-  heatmapTrend: null,
-  sankey: null,
-  explorer: null,
+  terrain:null, motion:null, sankey:null, explorer:null
 };
-
-let explorerRows = [];
-let preserveTrendOnNextDashboardLoad = false;
-
-let autoRotate3D = true;
-
+let explorerRows=[],source=[],extra=[],streamTimer,activeParams=new URLSearchParams(),spatialRows=[];
+let ready=false,requestId=0,cholTimer,driftChart;
 const SANKEY_NODE_COLORS = {
   女性: "#ec4899",
   男性: "#2563eb",
@@ -22,28 +16,25 @@ const SANKEY_NODE_COLORS = {
   胆固醇正常: "#059669",
   胆固醇偏高: "#d97706",
   胆固醇很高: "#b91c1c",
-  规律运动: "#0284c7",
+  规律运动: "#259fd4",
   缺乏运动: "#7c3aed",
   未患病: "#10b981",
-  患心血管疾病: "#dc2626",
+  患心血管疾病: "#ed657e",
 };
 
 function initCharts() {
   const darkTheme = {
     backgroundColor: "transparent",
-    textStyle: { color: "#cbd5e1" },
-    tooltip: { backgroundColor: "#101d2e", borderColor: "#334155", textStyle: { color: "#e5edf7" } },
+    textStyle: { color: ink() },
+    tooltip: { backgroundColor: panelColor(), borderColor: "#334155", textStyle: { color: ink() } },
   };
-  charts.scatter3d = echarts.init(document.getElementById("chart-3d"), darkTheme);
-  charts.parallel = echarts.init(document.getElementById("chart-parallel"), darkTheme);
+  charts.distribution = new Distribution();
   charts.bubble = echarts.init(document.getElementById("chart-bubble"), darkTheme);
   charts.radar = echarts.init(document.getElementById("chart-radar"), darkTheme);
   charts.heatmap = echarts.init(document.getElementById("chart-heatmap"), darkTheme);
-  charts.heatmapTrend = echarts.init(document.getElementById("chart-heatmap-trend"), darkTheme);
   charts.sankey = echarts.init(document.getElementById("chart-sankey"), darkTheme);
   charts.explorer = echarts.init(document.getElementById("chart-explorer"), darkTheme);
 
-  // 热力矩阵点击后联动其他分析图表；趋势折线图保持当前显示，不随热力矩阵点击刷新。
   charts.heatmap.on("click", (params) => {
     const cell = params && (params.value || (params.data && params.data.value) || params.data);
     if (!Array.isArray(cell) || cell.length < 2) return;
@@ -56,14 +47,10 @@ function initCharts() {
 
     document.getElementById("f-age-group").value = ageGroup;
     document.getElementById("f-bp-level").value = bpLevel;
-    preserveTrendOnNextDashboardLoad = true;
-    showToast(`已联动其他图表：${ageGroup} × ${bpLevel}（趋势折线图保持不变）`, "info");
+    showToast(`已筛选 ${ageGroup} × ${bpLevel}`);
     loadDashboard();
   });
 
-  // 趋势折线图不绑定点击筛选事件。
-
-  // 3D 散点和气泡图点击后按患病状态联动全局筛选
   const linkDiseaseFilter = (params) => {
     const row = params && params.value;
     if (!Array.isArray(row)) return;
@@ -73,7 +60,9 @@ function initCharts() {
     showToast(`已按散点患病状态筛选：${cardio ? "患病" : "未患病"}人群`, "info");
     loadDashboard();
   };
-  charts.scatter3d.on("click", linkDiseaseFilter);
+  charts.scatter3d=new Spatial(false,linkDiseaseFilter);
+  charts.terrain=new Spatial(true);
+  charts.motion=new Motion();
   charts.bubble.on("click", linkDiseaseFilter);
   charts.explorer.on("click", (params) => {
     const row = params && params.value;
@@ -106,44 +95,152 @@ function getFilterQuery() {
   return params.toString();
 }
 
-async function loadDashboard() {
-  try {
-    const qs = getFilterQuery();
-    const data = await apiFetch(`/api/analytics/dashboard?${qs}`);
-    renderKPIs(data.overview, data.data_version);
-    renderFilterSummary();
-    renderScatter3D(data.scatter_3d);
-    renderParallel(data.parallel);
-    renderBubble(data.bubble);
-    renderRadar(data.radar);
-    renderHeatmap(data.heatmap);
-    if (preserveTrendOnNextDashboardLoad) {
-      preserveTrendOnNextDashboardLoad = false;
-    } else {
-      renderHeatmapTrend(data.heatmap);
+let aggregates=null,loading=false,pdfBusy=false,rowsValid=false,refreshTimer;
+function dashboardStatus(text=""){
+  $("data-notice").textContent=text;
+  $("data-notice").hidden=!text;
+}
+function syncTools(){
+  $("btn-refresh").disabled=loading;
+  $("btn-export-report").disabled=!ready||loading||pdfBusy||!!extra.length||!rowsValid||!aggregates?.overview.total_count;
+  $("btn-export-report").title=extra.length?"停止演示后可导出实测数据":"导出筛选结果与当前图表";
+  $("stream").disabled=(!ready||!rowsValid||loading)&&!extra.length;
+}
+function loadDashboard(){
+  activeParams=new URLSearchParams(getFilterQuery());
+  stopChol();
+  $("chol-range").value=activeParams.get("cholesterol")||1;
+  renderFilterSummary();
+  refresh(false);
+}
+async function refresh(force=true) {
+  const id=++requestId, query=activeParams.toString();
+  loading=true;syncTools();
+  dashboardStatus("正在同步当前筛选范围的统计与图表…");
+  try{
+    let [agg,detail]=await Promise.allSettled([
+      apiFetch("/api/analytics/dashboard?"+query),Cohort.load(force)
+    ]);
+    if(id!==requestId)return;
+    if(detail.status==="rejected"&&agg.status==="rejected")throw agg.reason;
+    let rows=detail.value;
+    let data=agg.value;
+    if(data&&rows&&data.overview.total_count!==Cohort.filter(rows,activeParams).length){
+      if(!force)return refresh(true);
+      rows=null;
     }
-    renderSankey(data.sankey);
-    explorerRows = data.scatter_3d || [];
-    renderExplorer();
-    document.getElementById("explore-count").textContent = `当前抽样 ${explorerRows.length.toLocaleString()} 条`;
-  } catch (err) {
-    showToast(`加载大屏数据失败：${err.message}`, "error");
+    source=rows||[];rowsValid=!!rows;
+    aggregates=data||null;
+    ready=true;
+    renderAll();
+    if(!rowsValid)dashboardStatus("明细未能与汇总同步，地形图、分布对比和报告已停用。请刷新数据。");
+    else if(!data)dashboardStatus("汇总接口暂不可用，已用记录明细计算图表。请刷新后再导出。");
+    else if(!data.gapminder)dashboardStatus("当前为旧版后台，动态气泡按单岁分组。使用 V2 后端可启用平滑轨迹和 PDF。");
+    else dashboardStatus();
+  }catch(err){
+    if(id!==requestId)return;
+    ready=false;rowsValid=false;source=[];aggregates=null;
+    dashboardStatus("本次同步失败，页面可能保留上次图表。请检查服务后刷新。"+err.message);
+  }finally{if(id===requestId){loading=false;syncTools()}}
+}
+function scheduleRefresh(){
+  clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>refresh(true),350);
+}
+function renderAll(){
+  if(!ready)return;
+  syncTools();
+  const all=extra.length?source.concat(extra):source;
+  const rows=Cohort.filter(all,activeParams);
+  const data=extra.length||!aggregates?Cohort.analytics(rows):aggregates;
+  renderKPIs(data.overview);
+  const params=new URLSearchParams(activeParams);
+  params.delete("cholesterol");spatialRows=Cohort.filter(all,params);
+  renderTerrain();
+  charts.motion.update(rows,data.gapminder,!!extra.length);
+  charts.scatter3d.update(data.scatter_3d);
+  explorerRows=data.scatter_3d;
+  $("explore-count").textContent="当前抽样 "+explorerRows.length.toLocaleString()+" 条";
+  charts.distribution.update(rows);
+  const views={bubble:renderBubble,radar:renderRadar,heatmap:renderHeatmap,sankey:renderSankey,explorer:renderExplorer};
+  for(const [name,render] of Object.entries(views)){
+    const c=charts[name];
+    c.getDom().classList.toggle("empty",!data.overview.total_count);
+    if(!data.overview.total_count)c.clear();
+    else {
+      render(data[name]);
+      if(name!=="heatmap")c.setOption({tooltip:{confine:true,backgroundColor:panelColor(),textStyle:{color:ink()}}});
+    }
   }
+  if(extra.length)$("stream-info").textContent=`数据流演示 · 已加入 ${extra.length.toLocaleString()} 条高龄患病模拟样本，当前筛选命中 ${rows.filter(r=>r.id<0).length} 条。风险分沿用抽样源，停止即还原。`;
 }
-
-function renderKPIs(ov, version) {
-  document.getElementById("kpi-total").textContent = ov.total_count.toLocaleString();
-  document.getElementById("kpi-version").textContent = `实时同步版本 v${version || 1}`;
-  document.getElementById("kpi-disease-rate").textContent = `${ov.disease_rate}%`;
-  document.getElementById("kpi-disease-count").textContent = `患病样本：${ov.disease_count.toLocaleString()} 人`;
-  document.getElementById("kpi-ap-hi").textContent = `${ov.avg_ap_hi} mmHg`;
-  document.getElementById("kpi-age-bmi").textContent = `平均年龄 ${ov.avg_age} 岁 | 平均 BMI ${ov.avg_bmi}`;
-  document.getElementById("kpi-high-risk-rate").textContent = `${ov.high_risk_rate}%`;
-  document.getElementById("kpi-high-risk-count").textContent = `高风险样本：${ov.high_risk_count.toLocaleString()} 人`;
+function renderTerrain(){
+  const level=+$("chol-range").value;
+  $("chol-label").textContent=Cohort.chol[level-1];
+  $("chol-range").style.setProperty("--fill",(level-1)*50+"%");
+  charts.terrain.update(spatialRows.filter(r=>r.cholesterol===level),level);
 }
-
-
-
+function renderKPIs(ov){
+  const n=ov.total_count;
+  $("kpi-total").textContent=n.toLocaleString();
+  $("kpi-version").textContent=extra.length?"包含模拟样本 · 仅本页":rowsValid?"全库 "+source.length.toLocaleString()+" 条记录":"后台筛选汇总";
+  $("kpi-disease-rate").textContent=n?ov.disease_rate+"%":"—";
+  $("kpi-disease-count").textContent="患病样本 "+ov.disease_count.toLocaleString()+" 人";
+  $("kpi-ap-hi").textContent=n?ov.avg_ap_hi+" mmHg":"—";
+  $("kpi-age-bmi").textContent=n?`平均年龄 ${ov.avg_age} 岁 · BMI ${ov.avg_bmi}`:"无匹配记录";
+  $("kpi-high-risk-rate").textContent=n?ov.high_risk_rate+"%":"—";
+  $("kpi-high-risk-count").textContent="高风险样本 "+ov.high_risk_count.toLocaleString()+" 人";
+  if(extra.length)$("kpi-total").animate([{opacity:.5,transform:"translateY(4px)"},{opacity:1,transform:"none"}],380);
+}
+function toggleStream(){
+  if(extra.length||streamTimer){
+    clearInterval(streamTimer);streamTimer=null;extra=[];
+    $("stream").textContent="▷ 数据流演示";$("stream-info").hidden=true;renderAll();return;
+  }
+  if(!ready)return showToast("请等数据加载完成");
+  function batch(){
+    try{
+      const newRows=Cohort.generate(source,500,true,true);
+      for(const r of newRows)r.id-=extra.length;
+      extra.push(...newRows);renderAll();
+      if(extra.length>=10000){clearInterval(streamTimer);streamTimer=null;$("stream").textContent="还原演示数据"}
+    }catch(err){clearInterval(streamTimer);streamTimer=null;$("stream-info").hidden=true;$("stream").textContent="▷ 数据流演示";showToast(err.message,"error")}
+  }
+  $("stream").textContent="Ⅱ 停止并还原";$("stream-info").hidden=false;
+  streamTimer=setInterval(batch,1500);batch();
+}
+function checkImport(){
+  try{
+    const raw=localStorage.getItem("cv-import-v3.1");
+    if(!raw)return;
+    const record=JSON.parse(raw);
+    $("compare").hidden=false;
+    if(sessionStorage.getItem("cv-seen-v3.1")!==String(record.time)){
+      showToast("已导入 "+Number(record.count)+" 条，点击右上角“对比导入前后”查看变化","success",6500);
+      sessionStorage.setItem("cv-seen-v3.1",record.time);
+    }
+    if(!$("drift").hidden)showDrift();
+  }catch{}
+}
+function showDrift(){
+  const {before,after,count,time}=JSON.parse(localStorage.getItem("cv-import-v3.1"));
+  $("drift").hidden=false;
+  $("drift-title").textContent=new Date(time).toLocaleString()+" · 导入 "+Number(count)+" 条 · 全库快照，不受当前筛选或数据流影响";
+  $("drift-stats").replaceChildren();
+  for(const [key,title,unit] of [["total_count","记录数","条"],["disease_rate","患病率","百分点"],["avg_ap_hi","平均收缩压","mmHg"],["avg_bmi","平均 BMI",""],["avg_risk","平均风险分","百分点"]]){
+    const el=document.createElement("div");
+    const a=before[key],b=after[key],d=Cohort.round(b-a,2);
+    el.textContent=title+"　"+(a??"—")+" → "+(b??"—")+(unit==="百分点"?"%":"");
+    const strong=document.createElement("strong");
+    strong.textContent=a==null||b==null?"—":(d>0?"+":"")+d+" "+unit;el.append(strong);$("drift-stats").append(el);
+  }
+  driftChart??=echarts.init($("drift-chart"));
+  driftChart.resize();
+  driftChart.setOption({tooltip:{trigger:"axis",valueFormatter:v=>v+"%"},legend:{textStyle:{color:ink()}},
+    grid:{left:48,top:55,bottom:40,right:20},xAxis:{type:"category",data:Cohort.ages,axisLabel:{color:ink(),fontSize:10}},
+    yAxis:{type:"value",name:"年龄占比",nameTextStyle:{color:ink()},axisLabel:{formatter:"{value}%",color:ink()},splitLine:{lineStyle:{color:gridColor()}}},
+    series:[{type:"bar",name:"导入后",data:after.dist,barWidth:"52%",itemStyle:{color:"#219daeb0",borderRadius:[5,5,0,0]}},
+      {type:"bar",name:"导入前",data:before.dist,barWidth:"52%",barGap:"-100%",itemStyle:{color:"transparent",borderColor:isDark()?"#ffc580":"#b05e20",borderWidth:2,borderType:"dashed",borderRadius:[5,5,0,0]}}]},true);
+}
 
 function renderFilterSummary() {
   const labels = {
@@ -186,110 +283,6 @@ function renderFilterSummary() {
   });
 }
 
-function renderScatter3D(rows) {
-  const healthy = rows.filter((r) => r[3] === 0);
-  const disease = rows.filter((r) => r[3] === 1);
-  const cholText = { 1: "正常", 2: "偏高", 3: "远高于正常" };
-
-  charts.scatter3d.setOption({
-    tooltip: {
-      formatter: (p) => {
-        const d = p.value;
-        return `
-          <b>${p.seriesName}</b>（ID: ${d[6]}）<br/>
-          年龄：${d[0]} 岁<br/>
-          收缩压：${d[1]} mmHg<br/>
-          BMI：${d[2]}<br/>
-          胆固醇：${cholText[d[4]] || d[4]}<br/>
-          模型风险分：<b>${d[5]}%</b>
-        `;
-      },
-    },
-    legend: {
-      top: 4,
-      data: ["未患病", "患心血管疾病"],
-      textStyle: { fontWeight: 600, color: "#e5edf7" },
-    },
-    xAxis3D: { name: "年龄(岁)", type: "value", min: 25, max: 70 },
-    yAxis3D: { name: "收缩压", type: "value", min: 80, max: 210 },
-    zAxis3D: { name: "BMI", type: "value", min: 15, max: 45 },
-    grid3D: {
-      boxWidth: 105,
-      boxDepth: 85,
-      boxHeight: 75,
-      axisLine: { lineStyle: { color: "#475569" } },
-      axisPointer: { lineStyle: { color: "#2563eb" } },
-      viewControl: {
-        autoRotate: autoRotate3D,
-        autoRotateSpeed: 8,
-        distance: 215,
-      },
-    },
-    series: [
-      {
-        name: "未患病",
-        type: "scatter3D",
-        data: healthy,
-        symbolSize: (val) => 4 + val[4] * 2.6,
-        itemStyle: { color: "#0284c7", opacity: 0.78 },
-      },
-      {
-        name: "患心血管疾病",
-        type: "scatter3D",
-        data: disease,
-        symbolSize: (val) => 4 + val[4] * 2.6,
-        itemStyle: { color: "#dc2626", opacity: 0.82 },
-      },
-    ],
-  }, true);
-}
-
-function renderParallel(rows) {
-  const healthy = rows.filter((r) => r[7] === 0);
-  const disease = rows.filter((r) => r[7] === 1);
-
-  charts.parallel.setOption({
-    legend: {
-      top: 4,
-      data: ["未患病", "患心血管疾病"],
-      textStyle: { fontWeight: 600, color: "#e5edf7" },
-    },
-    parallelAxis: [
-      { dim: 0, name: "年龄(岁)", min: 28, max: 68 },
-      { dim: 1, name: "BMI", min: 15, max: 45 },
-      { dim: 2, name: "收缩压", min: 80, max: 210 },
-      { dim: 3, name: "舒张压", min: 50, max: 130 },
-      { dim: 4, name: "胆固醇", type: "category", data: [1, 2, 3] },
-      { dim: 5, name: "血糖", type: "category", data: [1, 2, 3] },
-      { dim: 6, name: "运动(0/1)", type: "category", data: [0, 1] },
-    ],
-    parallel: {
-      left: "6%",
-      right: "8%",
-      bottom: "10%",
-      top: "18%",
-      parallelAxisDefault: {
-        nameTextStyle: { fontSize: 12, fontWeight: 700, color: "#cbd5e1" },
-        axisLine: { lineStyle: { color: "#64748b" } },
-      },
-    },
-    series: [
-      {
-        name: "未患病",
-        type: "parallel",
-        lineStyle: { width: 1.2, opacity: 0.28, color: "#0284c7" },
-        data: healthy,
-      },
-      {
-        name: "患心血管疾病",
-        type: "parallel",
-        lineStyle: { width: 1.2, opacity: 0.3, color: "#dc2626" },
-        data: disease,
-      },
-    ],
-  }, true);
-}
-
 function renderBubble(rows) {
   const healthy = rows.filter((r) => r[3] === 0);
   const disease = rows.filter((r) => r[3] === 1);
@@ -318,25 +311,25 @@ function renderBubble(rows) {
     legend: {
       top: 4,
       data: ["未患病", "患心血管疾病"],
-      textStyle: { fontWeight: 600, color: "#e5edf7" },
+      textStyle: { fontWeight: 600, color: ink() },
     },
-    grid: { left: 54, right: 24, top: 44, bottom: 52 },
+    grid: { left: 54, right: 24, top: 44, bottom: 65 },
     dataZoom: [
       { type: "inside" },
       { type: "slider", height: 18, bottom: 8 },
     ],
     xAxis: {
-      name: "收缩压(mmHg)",
+      axisLabel:{color:ink()},nameTextStyle:{color:ink()},name: "收缩压(mmHg)",
       nameLocation: "middle",
       nameGap: 24,
-      min: 80,
-      max: 210,
+      min: 70,
+      max: 240,
       splitLine: { lineStyle: { color: "rgba(148,163,184,.16)" } },
     },
     yAxis: {
-      name: "舒张压(mmHg)",
-      min: 45,
-      max: 135,
+      axisLabel:{color:ink()},nameTextStyle:{color:ink()},name: "舒张压(mmHg)",nameLocation:"middle",nameGap:30,
+      min: 40,
+      max: 150,
       splitLine: { lineStyle: { color: "rgba(148,163,184,.16)" } },
     },
     series: [
@@ -363,15 +356,15 @@ function renderRadar(radar) {
     tooltip: { trigger: "item" },
     legend: {
       top: 4,
-      data: ["健康群体均值", "患病群体均值"],
-      textStyle: { fontWeight: 600, color: "#e5edf7" },
+      data: ["健康群体均值", "患病群体均值"].filter((_,i)=>[radar.healthy,radar.disease][i][0]>0),
+      textStyle: { fontWeight: 600, color: ink() },
     },
     radar: {
       radius: "66%",
       center: ["50%", "55%"],
-      indicator: radar.indicators,
-      axisName: { color: "#cbd5e1", fontWeight: 700, fontSize: 12 },
-      splitArea: { areaStyle: { color: ["#1b2a40", "#142135"] } },
+      indicator: radar.indicators.map((a,i)=>({...a,max:Math.max(a.max,radar.healthy[i]||0,radar.disease[i]||0)})),
+      axisName: { color: ink(), fontWeight: 700, fontSize: 12 },
+      splitArea: { areaStyle: { color: isDark()?["#1b2a40", "#142135"]:["#eff7fc","#fff"] } },
     },
     series: [
       {
@@ -380,31 +373,26 @@ function renderRadar(radar) {
           {
             name: "健康群体均值",
             value: radar.healthy,
-            lineStyle: { color: "#0284c7", width: 2.5 },
-            itemStyle: { color: "#0284c7" },
+            lineStyle: { color: "#259fd4", width: 2.5 },
+            itemStyle: { color: "#259fd4" },
             areaStyle: { color: "rgba(2, 132, 199, 0.22)" },
           },
           {
             name: "患病群体均值",
             value: radar.disease,
-            lineStyle: { color: "#dc2626", width: 2.5 },
-            itemStyle: { color: "#dc2626" },
+            lineStyle: { color: "#ed657e", width: 2.5 },
+            itemStyle: { color: "#ed657e" },
             areaStyle: { color: "rgba(220, 38, 38, 0.22)" },
           },
-        ],
+        ].filter(d=>d.value[0]>0),
       },
     ],
   }, true);
 }
 
 function renderHeatmap(hm) {
-  const rates = (hm.data || []).map((d) => Number(d[2])).filter((v) => Number.isFinite(v));
-  const minRate = rates.length ? Math.min(...rates) : 0;
-  const maxRate = rates.length ? Math.max(...rates) : 100;
-  const scaleMin = Math.max(0, Math.floor(minRate / 5) * 5 - 5);
-  const scaleMax = Math.min(100, Math.max(scaleMin + 10, Math.ceil(maxRate / 5) * 5 + 5));
-  const palette = ["#123b5d", "#176f91", "#20a99c", "#a8c94b", "#f2c14e", "#f28b36", "#d9485f"];
-
+  const scaleMin=0,scaleMax=100;
+  const palette=["#162f53","#204c74","#236e8f","#228c9e","#32acaf","#67c6bf","#aae1d0"];
   const colorAt = (value) => {
     const ratio = Math.max(0, Math.min(1, (Number(value) - scaleMin) / (scaleMax - scaleMin || 1)));
     const position = ratio * (palette.length - 1);
@@ -419,11 +407,11 @@ function renderHeatmap(hm) {
   // 直接为每个格子着色；不创建 visualMap，因此不会再出现覆盖图表的控制条。
   const coloredData = (hm.data || []).map((d) => ({
     value: d,
-    itemStyle: { color: colorAt(d[2]) },
+    itemStyle: { color: colorAt(d[2]) }, label:{color:d[2]>=57?"#09273a":"#f1faff"},
   }));
 
   charts.heatmap.setOption({
-    animationDuration: 550,
+    animationDuration: 350,animationDurationUpdate:450,
     tooltip: {
       confine: true,
       backgroundColor: "#0b1b2d",
@@ -439,14 +427,14 @@ function renderHeatmap(hm) {
         `;
       },
     },
-    grid: { left: 86, right: 24, top: 22, bottom: 48 },
+    grid: { left: 72, right: 12, top: 22, bottom: 48 },
     xAxis: {
       type: "category",
       data: hm.x_labels,
       splitArea: { show: false },
       axisLine: { lineStyle: { color: "#45617d" } },
       axisTick: { show: false },
-      axisLabel: { color: "#d6e5f3", fontWeight: 700, fontSize: 11, margin: 12 },
+      axisLabel: { color: ink(), fontWeight: 700, fontSize: 10, margin: 8,interval:0,formatter:s=>s.replace("岁及以上","+").replace("岁","") },
     },
     yAxis: {
       type: "category",
@@ -454,7 +442,7 @@ function renderHeatmap(hm) {
       splitArea: { show: false },
       axisLine: { lineStyle: { color: "#45617d" } },
       axisTick: { show: false },
-      axisLabel: { color: "#d6e5f3", fontWeight: 700, fontSize: 11, margin: 12 },
+      axisLabel: { color: ink(), fontWeight: 700, fontSize: 10, margin: 8,interval:0,formatter:s=>s.replace("岁及以上","+").replace("岁","") },
     },
     // No visualMap: no draggable slider or floating color controller.
     series: [{
@@ -462,15 +450,15 @@ function renderHeatmap(hm) {
       type: "heatmap",
       data: coloredData,
       progressive: 0,
-      itemStyle: { borderColor: "#0b1728", borderWidth: 2, borderRadius: 3 },
+      itemStyle: { borderColor:panelColor(), borderWidth:4, borderRadius:6 },
       label: {
         show: true,
-        formatter: (p) => `${p.value[2]}%`,
+        formatter: (p) => `${p.value[2].toFixed(1)}%`,
         color: "#ffffff",
         fontWeight: 800,
-        fontSize: 12,
+        fontSize: innerWidth<520?10:12,
         textBorderColor: "rgba(4,13,24,.78)",
-        textBorderWidth: 2,
+        textBorderWidth: 0,
       },
       emphasis: {
         itemStyle: {
@@ -482,88 +470,12 @@ function renderHeatmap(hm) {
         label: { fontSize: 14, fontWeight: 900 },
       },
     }],
-  }, true);
+  });
 
   const minEl = document.getElementById("heatmap-legend-min");
   const maxEl = document.getElementById("heatmap-legend-max");
   if (minEl) minEl.textContent = `${scaleMin}%`;
   if (maxEl) maxEl.textContent = `${scaleMax}%`;
-}
-
-function renderHeatmapTrend(hm) {
-  if (!charts.heatmapTrend || !hm || !Array.isArray(hm.data)) return;
-  const palette = ["#42c8f5", "#36d6ae", "#f5c451", "#fb8b52", "#f16b86", "#a78bfa"];
-  const series = (hm.y_labels || []).map((bpLevel, bpIndex) => {
-    const rows = hm.x_labels.map((ageGroup, ageIndex) => {
-      const cell = hm.data.find((d) => Number(d[0]) === ageIndex && Number(d[1]) === bpIndex);
-      return {
-        value: cell ? Number(cell[2]) : null,
-        ageGroup,
-        bpLevel,
-        sampleCount: cell ? Number(cell[3]) : 0,
-      };
-    });
-    return {
-      name: bpLevel,
-      type: "line",
-      smooth: 0.28,
-      connectNulls: false,
-      showSymbol: true,
-      symbol: "circle",
-      symbolSize: 9,
-      data: rows,
-      lineStyle: { width: 3, color: palette[bpIndex % palette.length], shadowBlur: 8, shadowColor: palette[bpIndex % palette.length] },
-      itemStyle: { color: palette[bpIndex % palette.length], borderColor: "#0b1728", borderWidth: 2 },
-      emphasis: { focus: "series", scale: 1.35, itemStyle: { borderColor: "#fff", borderWidth: 2 } },
-    };
-  });
-
-  charts.heatmapTrend.setOption({
-    animationDuration: 550,
-    color: palette,
-    tooltip: {
-      trigger: "axis",
-      confine: true,
-      backgroundColor: "#0b1b2d",
-      borderColor: "#3c6685",
-      textStyle: { color: "#f2f8ff" },
-      axisPointer: { type: "line", lineStyle: { color: "rgba(148,196,225,.55)", type: "dashed" } },
-      formatter: (params) => {
-        const ageGroup = params[0] && params[0].axisValue;
-        const lines = params.map((p) => {
-          const d = p.data || {};
-          return `${p.marker}${p.seriesName}：<b>${d.value == null ? "--" : `${d.value}%`}</b> <span style="color:#9bb5ca">(${Number(d.sampleCount || 0).toLocaleString()}人)</span>`;
-        });
-        return `<b>${ageGroup}</b><br/>${lines.join("<br/>")}<div style="color:#8fb1cb;font-size:11px;margin-top:6px;">点击数据点联动年龄段与血压分级</div>`;
-      },
-    },
-    legend: {
-      top: 4,
-      type: "scroll",
-      textStyle: { color: "#c8d9e9", fontSize: 10 },
-      pageTextStyle: { color: "#c8d9e9" },
-    },
-    grid: { left: 58, right: 24, top: 48, bottom: 54 },
-    xAxis: {
-      type: "category",
-      boundaryGap: false,
-      data: hm.x_labels,
-      axisLine: { lineStyle: { color: "#45617d" } },
-      axisTick: { show: false },
-      axisLabel: { color: "#c4d6e7", fontSize: 10, interval: 0 },
-    },
-    yAxis: {
-      type: "value",
-      name: "患病率（%）",
-      min: 0,
-      max: 100,
-      nameTextStyle: { color: "#9fb6ca", fontSize: 10, padding: [0, 0, 5, 0] },
-      axisLabel: { color: "#9fb6ca", formatter: "{value}%" },
-      splitLine: { lineStyle: { color: "rgba(148,163,184,.13)", type: "dashed" } },
-      axisLine: { show: false },
-    },
-    series,
-  }, true);
 }
 
 function renderSankey(sk) {
@@ -590,16 +502,16 @@ function renderSankey(sk) {
       {
         type: "sankey",
         left: 16,
-        right: 90,
+        right: 88,
         top: 16,
         bottom: 16,
-        nodeWidth: 18,
+        nodeWidth: 13,
         nodeGap: 14,
         emphasis: { focus: "adjacency" },
         data: coloredNodes,
         links: sk.links,
         lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.45 },
-        label: { color: "#e5edf7", fontWeight: 700, fontSize: 12 },
+        label: { color: ink(), fontWeight: 600, fontSize: 11, textBorderColor:panelColor(),textBorderWidth:3 },
       },
     ],
   }, true);
@@ -615,7 +527,7 @@ const EXPLORE_FIELDS = {
 };
 
 function renderExplorer() {
-  if (!charts.explorer || !explorerRows.length) return;
+  if (!explorerRows.length) return charts.explorer.clear();
   const xKey = Number(document.getElementById("explore-x").value);
   const yKey = Number(document.getElementById("explore-y").value);
   const colorKey = Number(document.getElementById("explore-color").value);
@@ -639,68 +551,63 @@ function renderExplorer() {
       const v=p.value;
       return `<b>${p.seriesName}</b><br/>${EXPLORE_FIELDS[xKey].name}：${v[0]}<br/>${EXPLORE_FIELDS[yKey].name}：${v[1]}<br/>状态：${v[2] ? "患病" : "未患病"}<br/>胆固醇等级：${v[3]}<br/>模型风险分：${v[4]}%<br/>记录 ID：${v[5]}<br/><span style="color:#94a3b8">点击散点可筛选患病状态</span>`;
     }},
-    legend: { top: 4, textStyle: { color: "#cbd5e1" } },
-    grid: { left: 68, right: 28, top: 48, bottom: 58 },
-    xAxis: { name: EXPLORE_FIELDS[xKey].name, nameLocation: "middle", nameGap: 30, axisLabel: {color:"#94a3b8"}, nameTextStyle:{color:"#cbd5e1"}, splitLine:{lineStyle:{color:"rgba(148,163,184,.12)"}}, axisLine:{lineStyle:{color:"#475569"}} },
-    yAxis: { name: EXPLORE_FIELDS[yKey].name, nameLocation: "middle", nameGap: 48, axisLabel: {color:"#94a3b8"}, nameTextStyle:{color:"#cbd5e1"}, splitLine:{lineStyle:{color:"rgba(148,163,184,.12)"}}, axisLine:{lineStyle:{color:"#475569"}} },
-    dataZoom: [{type:"inside"},{type:"slider",height:14,bottom:8,borderColor:"#334155",textStyle:{color:"#94a3b8"},backgroundColor:"#172338",fillerColor:"rgba(56,189,248,.16)"}],
+    legend: { top: 4, textStyle: { color: ink() } },
+    grid: { left: 68, right: 28, top: 48, bottom: 72 },
+    xAxis: { name: EXPLORE_FIELDS[xKey].name, nameLocation: "middle", nameGap: 30, axisLabel: {color:ink()}, nameTextStyle:{color:ink()}, splitLine:{lineStyle:{color:"rgba(148,163,184,.12)"}}, axisLine:{lineStyle:{color:"#475569"}} },
+    yAxis: { name: EXPLORE_FIELDS[yKey].name, nameLocation: "middle", nameGap: 48, axisLabel: {color:ink()}, nameTextStyle:{color:ink()}, splitLine:{lineStyle:{color:"rgba(148,163,184,.12)"}}, axisLine:{lineStyle:{color:"#475569"}} },
+    dataZoom: [{type:"inside"},{type:"slider",height:14,bottom:8,borderColor:"#334155",textStyle:{color:ink()},backgroundColor:panelColor(),fillerColor:"rgba(56,189,248,.16)"}],
     series,
   }, true);
 }
 
-function exportDashboardReport() {
-  const chartIds = ["scatter3d","parallel","bubble","radar","heatmap","heatmapTrend","sankey","explorer"];
-  const images = chartIds.map((key) => {
-    const chart = charts[key];
-    if (!chart) return "";
-    const title = ({scatter3d:"3D 生理风险空间分布",parallel:"多因素平行坐标",bubble:"血压-体型气泡图",radar:"人群画像雷达图",heatmap:"年龄与血压患病率热力图",heatmapTrend:"年龄段与血压分级患病率趋势图",sankey:"生活方式与患病流向",explorer:"自定义多维探索"})[key];
-    return `<section><h2>${title}</h2><img src="${chart.getDataURL({type:"png",pixelRatio:2,backgroundColor:"#0b1220"})}" /></section>`;
-  }).join("");
-  const stats = [
-    ["筛选样本总量", document.getElementById("kpi-total").textContent],
-    ["患病率", document.getElementById("kpi-disease-rate").textContent],
-    ["平均收缩压", document.getElementById("kpi-ap-hi").textContent],
-    ["高风险样本占比", document.getElementById("kpi-high-risk-rate").textContent],
-  ];
-  const chips = [...document.querySelectorAll("#filter-summary .filter-chip")].map((e)=>e.textContent).join("；");
-  const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>CardioViz 数据分析报告</title><style>body{font-family:Arial,'Microsoft YaHei',sans-serif;margin:32px;color:#17263b}h1{margin-bottom:4px}p{color:#64748b}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.stat{padding:16px;border:1px solid #dbe5ef;border-radius:12px}.stat b{display:block;font-size:24px;margin-top:8px;color:#1676ad}section{page-break-inside:avoid;margin:28px 0}section img{width:100%;background:#0b1220;border-radius:10px}h2{font-size:18px}@media print{body{margin:15mm}.stats{grid-template-columns:repeat(4,1fr)}}</style><h1>CardioViz 心血管数据分析报告</h1><p>生成时间：${new Date().toLocaleString("zh-CN")}　|　筛选条件：${chips || "全部样本"}</p><div class="stats">${stats.map(([k,v])=>`<div class="stat">${k}<b>${v}</b></div>`).join("")}</div><p>说明：报告内容来自当前页面已加载的后台统计结果和图表。模型风险分仅用于课程项目展示，不构成医学诊断。</p>${images}<script>window.onload=()=>setTimeout(()=>window.print(),500)<\/script></html>`;
-  const blob = new Blob([html], {type:"text/html;charset=utf-8"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a"); a.href=url; a.download=`CardioViz分析报告_${new Date().toISOString().slice(0,10)}.html`; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
-  showToast("分析报告已生成，可用浏览器打开后打印或另存为 PDF", "success", 4500);
+async function exportDashboardReport(){
+  if($("btn-export-report").disabled)return;
+  const button=$("btn-export-report");
+  pdfBusy=true;syncTools();button.textContent="正在生成 PDF…";
+  try{
+    charts.motion.pause();stopChol();
+    const filters={};
+    for(const chip of document.querySelectorAll("#filter-summary .filter-chip:not(.is-default)")){
+      const [key,value]=chip.textContent.split("：");
+      filters[key]=value.replace("<","小于");
+    }
+    const overview=aggregates.overview;
+    const snapshots=Array.from(document.querySelectorAll(".dashboard-container [data-chart]"),card=>{
+      const key=card.dataset.chart;
+      const number=card.querySelector(".chart-number")?.textContent;
+      const title=card.querySelector(".chart-title, #explorer-title").textContent;
+      const detail=key==="terrain"?" · 独立胆固醇分层 "+$("chol-label").textContent:
+        key==="motion"?" · "+charts.motion.sourceLabel+" · "+$("age-label").textContent:"";
+      return chartImage((number?number+"  ":"")+title+detail,charts[key]);
+    });
+    await exportPdf("dashboard",{filters,overview,charts:snapshots},"CardioViz_大屏分析.pdf");
+  }catch(e){showToast("导出失败，"+e.message,"error")}
+  finally{pdfBusy=false;button.textContent="导出分析 PDF";syncTools()}
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  initCharts();
-  loadDashboard();
-
-  document.getElementById("btn-apply-filter").addEventListener("click", loadDashboard);
-  document.getElementById("btn-explore-update").addEventListener("click", renderExplorer);
-  ["explore-x","explore-y","explore-color","explore-size"].forEach((id)=>document.getElementById(id).addEventListener("change",renderExplorer));
-  document.getElementById("btn-export-report").addEventListener("click", exportDashboardReport);
-  document.getElementById("btn-refresh").addEventListener("click", () => {
-    loadDashboard();
-    showToast("已重新拉取后台最新数据", "success");
-  });
-
-  document.getElementById("btn-reset-filter").addEventListener("click", () => {
-    ["f-gender", "f-age-group", "f-bp-level", "f-chol", "f-smoke", "f-cardio"].forEach(
-      (id) => (document.getElementById(id).value = "")
-    );
-    renderFilterSummary();
-    loadDashboard();
-  });
-
-  document.getElementById("btn-toggle-rotate").addEventListener("click", (e) => {
-    autoRotate3D = !autoRotate3D;
-    e.target.textContent = autoRotate3D ? "暂停旋转" : "开启旋转";
-    charts.scatter3d.setOption({ grid3D: { viewControl: { autoRotate: autoRotate3D } } });
-  });
-
-  // WebSocket 监听后台变更，自动更新大屏全部图表
-  connectLiveUpdates((msg) => {
-    showToast(`后台数据已变更（${msg.detail || msg.action}），大屏图表自动刷新中...`, "success");
-    loadDashboard();
-  });
-});
+initCharts();loadDashboard();checkImport();
+$("btn-apply-filter").onclick=loadDashboard;
+$("btn-explore-update").onclick=renderExplorer;
+["explore-x","explore-y","explore-color","explore-size"].forEach(id=>$(id).onchange=renderExplorer);
+$("btn-export-report").onclick=()=>ready?exportDashboardReport():showToast("正在加载记录");
+$("btn-refresh").onclick=()=>refresh();
+$("btn-reset-filter").onclick=()=>{
+  document.querySelectorAll(".dashboard-filter select").forEach(el=>el.value="");loadDashboard();
+};
+$("stream").onclick=toggleStream;
+$("compare").onclick=()=>{showDrift();$("drift").scrollIntoView({behavior:"smooth"})};
+$("hide-drift").onclick=()=>$("drift").hidden=true;
+function stopChol(){clearInterval(cholTimer);cholTimer=null;$("chol-play").textContent="▷ 演进"}
+$("chol-play").onclick=()=>{
+  if(cholTimer)return stopChol();
+  $("chol-play").textContent="Ⅱ 暂停";
+  const advance=()=>{$("chol-range").value=+$("chol-range").value%3+1;renderTerrain()};
+  advance();cholTimer=setInterval(advance,2400);
+};
+$("chol-range").oninput=()=>{stopChol();renderTerrain()};
+window.addEventListener("themechange",()=>{
+  renderAll();if(!$("drift").hidden)showDrift()});
+window.addEventListener("storage",e=>{if(e.key==="cv-import-v3.1"){checkImport();scheduleRefresh()}});
+window.addEventListener("resize",()=>driftChart?.resize());
+window.addEventListener("pageshow",e=>{if(e.persisted){checkImport();scheduleRefresh()}});
+connectLiveUpdates(scheduleRefresh);

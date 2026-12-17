@@ -25,25 +25,37 @@ function showToast(message, type = "info", duration = 3200) {
   }, duration);
 }
 
-async function apiFetch(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options);
-  if (!res.ok) {
-    let msg = `请求失败 (${res.status})`;
-    try {
-      const err = await res.json();
-      if (err.detail) {
-        msg = typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail);
-      }
-    } catch (_) {}
-    throw new Error(msg);
-  }
-  return res.json();
+async function request(path,options={}){
+  const res=await fetch(API_BASE+path,{cache:"no-store",...options});
+  if(res.ok)return res;
+  const detail=(await res.json().catch(()=>({}))).detail;
+  const message=Array.isArray(detail)?detail.map(d=>d.msg).join("，"):detail;
+  const err=Error(res.status===404?"当前服务没有此接口，请启动组员的 V2 后端。":message||"请求失败，HTTP "+res.status);
+  err.status=res.status;
+  throw err;
+}
+async function apiFetch(path, options) {
+  return (await request(path,options)).json();
+}
+function jsonBody(data,signal) {
+  return {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal};
+}
+function chartImage(title,chart) {
+  return {title,data_url:chart.getDataURL({type:"png",pixelRatio:2,backgroundColor:panelColor()})};
+}
+async function exportPdf(path,body,filename) {
+  const response=await request("/api/export/"+path+"-pdf",jsonBody({...body,filename}));
+  const file=await response.blob();
+  if(await file.slice(0,5).text()!=="%PDF-")throw Error("后台未返回有效的 PDF 文件");
+  downloadBlob(file,filename);
+  showToast("已生成 "+filename,"success");
 }
 
 function connectLiveUpdates(onDataChanged) {
   const dot = document.getElementById("ws-dot");
   const text = document.getElementById("ws-text");
 
+  let offline=false;
   function connect() {
     let ws;
     try {
@@ -54,7 +66,9 @@ function connectLiveUpdates(onDataChanged) {
 
     ws.onopen = () => {
       if (dot) dot.classList.add("connected");
-      if (text) text.textContent = "后台实时同步已连接";
+      if (text) text.textContent = "实时同步已连接";
+      if(offline)onDataChanged?.({action:"reconnect"});
+      offline=false;
     };
 
     ws.onmessage = (evt) => {
@@ -67,8 +81,9 @@ function connectLiveUpdates(onDataChanged) {
     };
 
     ws.onclose = () => {
+      offline=true;
       if (dot) dot.classList.remove("connected");
-      if (text) text.textContent = "实时连接断开，重连中...";
+      if (text) text.textContent = "同步重连中";
       setTimeout(connect, 3000);
     };
 
@@ -82,17 +97,15 @@ function connectLiveUpdates(onDataChanged) {
 
 function exportChartPng(chartInstance, filename) {
   if (!chartInstance) return;
-  const isDarkDashboard = document.body.classList.contains("dashboard-page");
+  const isDarkDashboard = isDark();
   const url = chartInstance.getDataURL({
     type: "png",
     pixelRatio: 2,
     backgroundColor: isDarkDashboard ? "#0b1220" : "#ffffff",
   });
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${filename}.png`;
-  a.click();
-  showToast(`已导出高清图表：${filename}.png`, "success");
+  const bytes = Uint8Array.from(atob(url.split(",")[1]), c=>c.charCodeAt(0));
+  downloadBlob(new Blob([bytes],{type:"image/png"}),filename+".png");
+  showToast("已生成高清图表 "+filename+".png","success");
 }
 
 function bpBadgeClass(bpLevel) {
@@ -113,7 +126,7 @@ function riskBadgeClass(score) {
 (function initWelcomeCover() {
   const cover = document.getElementById("welcome-cover");
   if (!cover) return;
-  const key = "cardioviz_welcome_seen_v21";
+  const key = "cardioviz_welcome_seen_v30";
   let alreadyEntered = false;
   try { alreadyEntered = sessionStorage.getItem(key) === "1"; } catch (_) {}
   const closeCover = () => {
@@ -134,3 +147,35 @@ function riskBadgeClass(score) {
     if (event.key === "Escape" && document.body.contains(cover)) closeCover();
   }, { once: true });
 })();
+
+const $ = id=>document.getElementById(id);
+const isDark = ()=>document.documentElement.dataset.theme==="dark";
+const ink = ()=>isDark()?"#c5d7e9":"#40556c";
+const gridColor = ()=> isDark()?"rgba(138,177,209,.18)":"rgba(85,117,147,.17)";
+const panelColor = ()=>isDark()?"#112036":"#ffffff";
+function downloadBlob(blob,name) {
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+let themeFrame;
+function setTheme(value) {
+  const root=document.documentElement;
+  root.classList.add("theme-switching");
+  root.dataset.theme=value==="dark"?"dark":"light";
+  cancelAnimationFrame(themeFrame);
+  themeFrame=requestAnimationFrame(()=>{
+    themeFrame=requestAnimationFrame(()=>root.classList.remove("theme-switching"));
+  });
+  $("theme-switch").innerHTML=isDark()?"☼　浅色":"☾　深色";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",panelColor());
+  window.dispatchEvent(new Event("themechange"));
+}
+setTheme(document.documentElement.dataset.theme);
+$("theme-switch").onclick=()=>{
+  setTheme(isDark()?"light":"dark");
+  try{localStorage.setItem("cv-theme",document.documentElement.dataset.theme)}catch{}
+};
+window.addEventListener("storage",e=>{
+  if(e.key==="cv-theme"&&e.newValue)setTheme(e.newValue);
+});
