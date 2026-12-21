@@ -43,10 +43,11 @@ function jsonBody(data,signal) {
 function chartImage(title,chart) {
   return {title,data_url:chart.getDataURL({type:"png",pixelRatio:2,backgroundColor:panelColor()})};
 }
-async function exportPdf(path,body,filename) {
+async function exportPdf(path,body,filename,valid=()=>true) {
   const response=await request("/api/export/"+path+"-pdf",jsonBody({...body,filename}));
   const file=await response.blob();
   if(await file.slice(0,5).text()!=="%PDF-")throw Error("后台未返回有效的 PDF 文件");
+  if(!valid())return showToast("内容已更改，本次报告已取消，请重新导出。");
   downloadBlob(file,filename);
   showToast("已生成 "+filename,"success");
 }
@@ -162,7 +163,7 @@ let themeFrame;
 function setTheme(value) {
   const root=document.documentElement;
   root.classList.add("theme-switching");
-  root.dataset.theme=value==="dark"?"dark":"light";
+  root.dataset.theme=value==="light"?"light":"dark";
   cancelAnimationFrame(themeFrame);
   themeFrame=requestAnimationFrame(()=>{
     themeFrame=requestAnimationFrame(()=>root.classList.remove("theme-switching"));
@@ -177,5 +178,10 @@ $("theme-switch").onclick=()=>{
   try{localStorage.setItem("cv-theme",document.documentElement.dataset.theme)}catch{}
 };
 window.addEventListener("storage",e=>{
-  if(e.key==="cv-theme"&&e.newValue)setTheme(e.newValue);
+  if(e.key==="cv-theme"||e.key===null)setTheme(e.newValue);
+});
+
+window.addEventListener("pageshow",e=>{
+  if(!e.persisted)return;
+  try { setTheme(localStorage.getItem("cv-theme")) } catch {}
 });

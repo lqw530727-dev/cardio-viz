@@ -74,15 +74,30 @@ const Cohort = (() => {
     });
   }
   const toCSV=rows=>[fields.join(","),...rows.map(r=>fields.map(k=>r[k]).join(","))].join("\r\n");
-  function matrix(rows,terrain=false) {
-    const bins=Array.from({length:25},(_,i)=>({x:i%5,y:Math.floor(i/5),n:0,rate:0,risk:0,bmi:0}));
+  function matrix(rows,systolicOnly=false) {
+    const bins=Array.from({length:25},(_,i)=>({x:i%5,y:Math.floor(i/5),n:0,cases:0,rate:0,risk:0,bmi:0}));
     for(const r of rows){
-      const b=bins[ageBin(r.age_years)+5*(terrain?systolicBin(r.ap_hi):levels.indexOf(r.bp_level))];
+      const b=bins[ageBin(r.age_years)+5*(systolicOnly?systolicBin(r.ap_hi):levels.indexOf(r.bp_level))];
       if(!b)continue;
-      b.n++; b.rate+=r.cardio*100; b.risk+=r.risk_score; b.bmi+=r.bmi;
+      b.n++; b.cases+=r.cardio; b.risk+=r.risk_score; b.bmi+=r.bmi;
     }
-    for(const b of bins)if(b.n) for(const k of ["rate","risk","bmi"]) b[k]=round(b[k]/b.n);
+    for(const b of bins)if(b.n){
+      b.rate=round(100*b.cases/b.n);
+      b.risk=round(b.risk/b.n);
+      b.bmi=round(b.bmi/b.n);
+    }
     return bins;
+  }
+  // Match the BMI classification in the V2 model. Bins stay in row-major order
+  // even when a filter removes an entire age group or pressure category.
+  function riskLayers(rows,by){
+    const bmi=by==="bmi";
+    const slices=Array.from({length:bmi?4:3},()=>[]);
+    for(const r of rows){
+      const level=bmi?(r.bmi<18.5?0:r.bmi<24?1:r.bmi<28?2:3):r.cholesterol-1;
+      slices[level]?.push(r);
+    }
+    return slices.map(slice=>matrix(slice,true));
   }
   function analytics(rows) {
     const sample=[], links=new Map(), groups=[Array(7).fill(0),Array(7).fill(0)];
@@ -107,5 +122,5 @@ const Cohort = (() => {
         links:Array.from(links,([k,value])=>({source:k.split("|")[0],target:k.split("|")[1],value}))}
     };
   }
-  return {ages,levels,chol,fields,load,invalidate(){pending=null},filter,summary,generate,toCSV,analytics,matrix,clamp,round};
+  return {ages,levels,chol,fields,load,invalidate(){pending=null},filter,summary,generate,toCSV,analytics,matrix,riskLayers,clamp,round};
 })();

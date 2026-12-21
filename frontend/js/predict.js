@@ -2,11 +2,21 @@ const pCharts = {gauge:echarts.init($("chart-gauge")),shap:echarts.init($("chart
 const inputs = {age_years:"age",gender:"gender",height:"height",weight:"weight",ap_hi:"ap-hi",ap_lo:"ap-lo",cholesterol:"chol",gluc:"gluc",smoke:"smoke",alco:"alco",active:"active"};
 const preset = {low:[34,1,165,56,112,72,1,1,0,0,1],high:[58,2,172,90,156,96,2,2,1,0,0]};
 const form=$("predict-form");
-let base,baseline,current,cohort,simulation=false,example=false,revision=0,timer,search=0,planning=false;
+let base,baseline,current,cohort,simulation=false,example=null,revision=0,timer,search=0,planning=false;
 let resultReady=false,plans=[],simResult=null,pdfBusy=false,cohortVersion=0;
+let predicting=false,saving=false;
+const presetPatient=key=>Object.fromEntries(Object.keys(inputs).map((k,i)=>[k,preset[key][i]]));
 function syncActions(){
   const valid=!!baseline&&resultReady&&!planning;
   $("predict-pdf").disabled=!valid||pdfBusy;
+  for(const button of document.querySelectorAll(".prediction-png"))button.disabled=!valid;
+  for(const key of Object.keys(preset)){
+    $("btn-preset-"+key).disabled=saving;
+    $("btn-preset-"+key).setAttribute("aria-pressed",String(example===key&&resultReady));
+  }
+  $("btn-predict").disabled=saving||predicting;
+  $("btn-predict").textContent=saving?"正在保存…":predicting?"正在评估…":"开始风险预测";
+  $("sim-mode").disabled=saving||predicting;
   $("compare-plans").hidden=!simulation;
   updateAdvisor(valid);
 }
@@ -18,20 +28,24 @@ $("predict-pdf").onclick=async()=>{
   if(button.disabled)return;
   pdfBusy=true;syncActions();button.textContent="正在生成 PDF…";
   try{
-    const title=simulation?"干预模拟":"基础评估";
+    const title=(example?"示例 · ":"")+(simulation?"干预模拟":"基础评估");
     const parameters=simResult?readSimulation():base;
     const label=title+" · "+parameters.weight+" kg · "+parameters.ap_hi+"/"+parameters.ap_lo+" mmHg · 胆固醇 "+parameters.cholesterol+" 级 · 血糖 "+parameters.gluc+" 级";
     const charts=[chartImage(label+" · 风险仪表盘",pCharts.gauge),
-       chartImage(title+" · SHAP 贡献",pCharts.shap),
-       chartImage(title+" · 个体与群体画像",pCharts.radar)];
-    await exportPdf("predict",{...resultPayload(),charts},"CardioViz_风险评估.pdf");
+       chartImage(title+" · SHAP 贡献",pCharts.shap)];
+    if(!simulation)charts.push(chartImage(title+" · 个体与群体画像",pCharts.radar));
+    const seq=revision, planSet=plans;
+    await exportPdf("predict",{...resultPayload(),charts},"CardioViz_风险评估.pdf",()=>seq===revision&&resultReady&&planSet===plans);
   }catch(e){showToast("导出失败，"+e.message,"error")}
   finally{pdfBusy=false;button.textContent="导出评估 PDF";syncActions()}
 };
 const signed=n=>(n>0?"+":"")+Number(n.toFixed(2));
 const pct=n=>Number(n).toFixed(2)+"%";
 function inputValues(){
-  return Object.fromEntries(Object.entries(inputs).map(([k,id])=>[k,+$("p-"+id).value]));
+  return Object.fromEntries(Object.entries(inputs).map(([k,id])=>{
+    const raw=$("p-"+id).value.trim();
+    return [k,raw===""?null:Number(raw)];
+  }));
 }
 function updateBmi(){
   const p=inputValues();
@@ -47,46 +61,57 @@ async function loadCohort(){
     if(id!==cohortVersion)return;
     cohort=data.overview.total_count?data.radar:null;
     $("chart-user-radar").previousElementSibling.querySelector(".chart-meta").textContent=cohort?"对照全库健康与患病群体均值":"暂无可比较的群体数据";
-    if(current)renderRadar(current);
+    if(current&&!simulation)renderRadar(current);
   }catch{
     if(id!==cohortVersion)return;
     cohort=null;
     $("chart-user-radar").previousElementSibling.querySelector(".chart-meta").textContent="暂未获得人群均值";
-    if(current)renderRadar(current);
+    if(current&&!simulation)renderRadar(current);
   }
 }
-async function runPrediction(asExample=false,save=false){
-  if(!form.reportValidity())return;
-  const p=inputValues();
-  if(p.ap_hi<=p.ap_lo)return showToast("收缩压必须高于舒张压","error");
+async function runPrediction(key=null,save=false){
+  if(saving||simulation||(!key&&predicting))return false;
+  // Presets never read, overwrite, validate or save the user's draft.
+  if(!key&&!form.reportValidity())return false;
+  const p=key?presetPatient(key):inputValues();
+  if(Object.values(p).some(v=>!Number.isFinite(v)))return false;
+  if(p.ap_hi<=p.ap_lo){showToast("收缩压必须高于舒张压","error");return false}
   const seq=++revision;
-  resultReady=false;simResult=null;plans=[];resetConversation();syncActions();
-  $("saved-tip").textContent="原模型评估中…";
-  $("btn-preset-low").disabled=$("btn-preset-high").disabled=save;
-  const button=$("btn-predict");button.disabled=true;button.textContent="正在评估…";
-  $("sim-mode").disabled=true;
+  saving=!key&&save;
+  predicting=true;
+  resultReady=false;simResult=null;plans=[];
+  resetConversation();syncActions();
+  $("saved-tip").textContent=key?"正在加载"+(key==="low"?"低":"高")+"风险示例…":"正在评估个人输入…";
   try{
-    const res=await predict(p,save);
-    if(seq!==revision)return;
-    base=p;baseline=res;example=asExample;
-    renderResult(res);
-    resultReady=JSON.stringify(p)===JSON.stringify(inputValues());syncActions();
-    if(res.saved_record_id) {
+    const res=await predict(p,saving);
+    if(res.saved_record_id){
       $("p-save-db").checked=false;
       showToast("已保存记录 #"+res.saved_record_id,"success");
     }
-    if(JSON.stringify(p)!==JSON.stringify(inputValues()))$("saved-tip").textContent="表单已改变，当前显示上次评估。";
+    if(seq!==revision)return false;
+    base=p;baseline=res;example=key;
+    resultReady=true;
+    renderResult(res);
+    return true;
   }catch(e){
-    $("saved-tip").textContent="未能获取新结果，请检查后台服务后重试";
-    showToast("预测失败："+e.message,"error");
+    if(seq===revision){
+      $("saved-tip").textContent="未能更新评估，请检查服务后重试。";
+      showToast("预测失败，"+e.message,"error");
+    }
+    return false;
   }finally{
-    if(seq===revision){$("btn-preset-low").disabled=$("btn-preset-high").disabled=false;button.disabled=false;button.textContent="开始风险预测";$("sim-mode").disabled=false}
+    if(seq===revision)predicting=false;
+    if(save)saving=false;
+    syncActions();
   }
 }
 function choosePreset(key){
   if(simulation)setMode(false);
-  Object.values(inputs).forEach((id,i)=>$("p-"+id).value=preset[key][i]);
-  $("p-save-db").checked=false;updateBmi();runPrediction(true);
+  for(const [k,id] of Object.entries(inputs)){
+    const field=$("p-"+id);
+    if(field.type==="number")field.placeholder="例如 "+presetPatient(key)[k];
+  }
+  return runPrediction(key);
 }
 function renderGauge(res) {
   const prob=res.risk_probability,orig=(simResult?.baseline||baseline).risk_probability;
@@ -114,7 +139,7 @@ function renderShap(res) {
   const values=items.map(i=>i.shap_value);
   const max=Math.max(.01,...values.map(Math.abs),...Array.from(ref.values(),Math.abs))*1.12;
   const isLocked=i=>i.mutable===false||(i.mutable==null&&["age_years","gender","height"].includes(i.feature));
-  const compact=$("chart-shap").clientWidth<410;
+  const compact=$("chart-shap").clientWidth<460;
   const label=i=>(simulation&&isLocked(i)?"🔒 ":"")+i.label.replace(/（.*?）/,"").replace("体质指数 BMI","BMI")+(compact?"":"  "+i.value);
   const compare=items.map(i=>ref.has(i.feature)?i.baseline_shap??ref.get(i.feature):null);
   const series=[
@@ -127,20 +152,20 @@ function renderShap(res) {
       itemStyle:{color:"transparent",borderColor:"#8098ad",borderType:"dashed",borderWidth:1.3}}
   ];
   pCharts.shap.setOption({
-    animationDurationUpdate:340,grid:{left:compact?106:150,right:41,top:8,bottom:32},
+    animationDurationUpdate:340,grid:{left:compact?116:158,right:41,top:8,bottom:32},
     tooltip:{confine:true,trigger:"axis",formatter:p=>{
       const i=items[p[0].dataIndex];
       return i.label+" · "+i.value+"<br>SHAP　"+i.shap_value+(simulation?"<br>原始贡献　"+(ref.get(i.feature)??"未列入前列")+(ref.has(i.feature)&&i.shap_delta!=null?"<br>贡献变化　"+signed(i.shap_delta):""):"");
     }},
     xAxis:{type:"value",min:-max,max,interval:max/2,axisLabel:{color:ink(),fontSize:10,formatter:v=>+v.toFixed(2)},splitLine:{lineStyle:{color:gridColor()}}},
     yAxis:{type:"category",inverse:true,data:items.map(label),axisLine:{show:false},axisTick:{show:false},
-      axisLabel:{align:"left",margin:compact?102:145,interval:0,color:ink(),fontSize:11}},
+      axisLabel:{align:"left",margin:compact?112:153,interval:0,color:ink(),fontSize:11}},
     series
   });
 }
 function renderRadar(res) {
   const indicators=cohort?.indicators||["年龄","BMI","收缩压","舒张压","胆固醇","血糖"].map((name,i)=>({name,max:[75,40,180,110,3,3][i]}));
-  const data=[["当前个体",res.radar_profile,"#13ab96"]];
+  const data=[[example?"示例个体":"当前个体",res.radar_profile,"#13ab96"]];
   if(cohort?.healthy[0]>0)data.push(["未患病均值",cohort.healthy,"#349eda"]);
   if(cohort?.disease[0]>0)data.push(["患病均值",cohort.disease,"#ef7286"]);
   pCharts.radar.setOption({
@@ -155,48 +180,58 @@ function renderResult(res) {
   const dm=res.derived_metrics;
   $("res-level").textContent=res.risk_level;$("res-bp").textContent=dm.bp_level;
   $("res-bmi").textContent=dm.bmi+" · "+dm.bmi_status;$("res-pp").textContent=dm.pulse_pressure+" mmHg";
-  $("saved-tip").textContent=simulation?"实时试算 · 模拟结果不入库":res.saved_record_id?"已保存记录 #"+res.saved_record_id:example?"示例数据 · 原模型实时评估，未入库":"本次试算未入库";
-  renderGauge(res);renderShap(res);renderRadar(res);
-  $("advice-list").replaceChildren(...res.advice.map(s=>{const li=document.createElement("li");li.textContent=s;return li}));
+  const source=example?(example==="low"?"低风险示例":"高风险示例"):"个人评估";
+  $("saved-tip").textContent=source+" · "+(simulation?"实时试算，未入库":res.saved_record_id?"已保存记录 #"+res.saved_record_id:"未入库");
+  renderGauge(res);renderShap(res);
+  if(!simulation)renderRadar(res);
 }
 function setMode(on){
   stopPlan();clearTimeout(timer);simRequest?.abort();revision++;
   simResult=null;plans=[];resetConversation();
   simulation=on;
-  $("sim-mode").setAttribute("aria-pressed",on);$("base-mode").setAttribute("aria-pressed",!on);
+  $("prediction-grid").classList.toggle("simulating",on);
+  $("sim-mode").setAttribute("aria-pressed",String(on));$("base-mode").setAttribute("aria-pressed",String(!on));
   document.querySelector(".predict-form-card").hidden=on;
-  for(const id of ["benefit","sim-controls","sim-reset","baseline-key","sim-tools"])$(id).hidden=!on;
+  $("profile-card").hidden=on;
+  for(const id of ["benefit","sim-controls","sim-reset","baseline-key","sim-tools","advisor-toggle"])$(id).hidden=!on;
+  expandAdvisor(!on);
   $("result-heading").textContent=on?"实时风险对比":"风险预测结果";
-  document.querySelector(".advice-card").hidden=on;
   if(on)initSimulation();
   resizePrediction();
+  resultReady=!!baseline;
   if(baseline)renderResult(baseline);
-  resultReady=!!baseline&&(on||JSON.stringify(inputValues())===JSON.stringify(base));syncActions();
+  syncActions();
 }
 function resizePrediction(){
-  Object.values(pCharts).forEach(chart=>chart.resize());
+  for(const chart of Object.values(pCharts))if(chart.getDom().clientWidth)chart.resize();
   if(current)renderShap(current);
 }
 $("sim-mode").onclick=async()=>{
-  if(simulation)return;
-  if(!resultReady||!base||JSON.stringify(inputValues())!==JSON.stringify(base))await runPrediction();
-  if(resultReady&&base&&JSON.stringify(inputValues())===JSON.stringify(base))setMode(true);
+  if(simulation||predicting||saving)return;
+  // Editing a draft invalidates the preview. Explicitly selecting a preset reactivates it.
+  if(!resultReady&&!(await runPrediction()))return;
+  if(resultReady&&base&&!simulation)setMode(true);
 };
 $("base-mode").onclick=()=>{if(simulation)setMode(false)};
 $("sim-reset").onclick=()=>setMode(true);
-form.onsubmit=e=>{e.preventDefault();runPrediction(false,$("p-save-db").checked)};
+form.onsubmit=e=>{e.preventDefault();runPrediction(null,$("p-save-db").checked)};
 form.oninput=e=>{
+  if(e.target.id==="p-save-db")return;
   updateBmi();
-  if(e.target.id!=="p-save-db"&&baseline){
-    resultReady=false;resetConversation();syncActions();
-    $("saved-tip").textContent="表单已改变，重新评估后可导出或提问。";
-  }
+  revision++;predicting=false;resultReady=false;example=null;
+  resetConversation();syncActions();
+  $("saved-tip").textContent=baseline?"表单已改变，图表为上次结果。请重新评估。":"请填完表单后开始评估，或选择示例预览。";
 };
 $("btn-preset-low").onclick=()=>choosePreset("low");
 $("btn-preset-high").onclick=()=>choosePreset("high");
-window.addEventListener("resize",resizePrediction);
+for(const chart of Object.values(pCharts)){
+  new ResizeObserver(()=>{
+    if(!chart.getDom().clientWidth)return;
+    chart.resize();
+    if(chart===pCharts.shap&&current)renderShap(current);
+  }).observe(chart.getDom());
+}
 window.addEventListener("themechange",()=>{
-  if(current){const status=$("benefit").textContent;renderGauge(current);renderShap(current);renderRadar(current);if(!resultReady)$("benefit").textContent=status}
+  if(current){const status=$("benefit").textContent;renderGauge(current);renderShap(current);if(!simulation)renderRadar(current);if(!resultReady)$("benefit").textContent=status}
 });
-document.addEventListener("DOMContentLoaded",()=>{choosePreset("low");loadCohort();connectLiveUpdates(loadCohort)});
-
+document.addEventListener("DOMContentLoaded",()=>{updateBmi();choosePreset("low");loadCohort();connectLiveUpdates(loadCohort)});

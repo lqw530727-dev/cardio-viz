@@ -1,6 +1,14 @@
 // V2 plans are evaluated against the submitted baseline, never a previous plan.
 const ranges=[["weight","体重","kg",30,200,.1],["ap_hi","收缩压","mmHg",70,240,1],["ap_lo","舒张压","mmHg",40,150,1]];
-const toggles=[["smoke","吸烟状态","不吸烟","吸烟"],["active","规律运动","缺乏运动","规律运动"]];
+// On always means the intended change. The API encodes a smoker as 1.
+const toggles=[["smoke","戒烟／不吸烟","不吸烟","吸烟"],["active","规律运动","不规律运动","规律运动"]];
+const switchOnValue={smoke:0,active:1};
+function fillHabits(patient){
+  for(const [k] of toggles)$("sim-"+k).checked=patient[k]===switchOnValue[k];
+}
+function habitValue(k){
+  return $("sim-"+k).checked?switchOnValue[k]:1-switchOnValue[k];
+}
 const metabolic=[["cholesterol","胆固醇"],["gluc","血糖"]];
 const levels=["正常","偏高","很高"];
 let simRequest,planRequest;
@@ -13,7 +21,7 @@ function invalidatePlans(){
   resetConversation();syncActions();
 }
 function initSimulation(){
-  $("fixed-info").textContent="锁定基线　"+base.age_years+" 岁 · "+(base.gender===1?"女性":"男性")+" · "+base.height+" cm　饮酒状态保持原值";
+  $("fixed-info").textContent=(example?"示例":"个人")+"基线　"+base.age_years+" 岁 · "+(base.gender===1?"女性":"男性")+" · "+base.height+" cm　饮酒状态保持原值";
   $("ranges").replaceChildren(...ranges.map(([k,label,unit,min,max,step])=>{
     const el=document.createElement("div");
     el.className="inset";
@@ -37,8 +45,9 @@ function initSimulation(){
     const el=document.createElement("label");
     el.className="row inset";
     el.innerHTML='<span>'+label+'<strong id="read-'+k+'"></strong></span><input type="checkbox" role="switch" id="sim-'+k+'" aria-label="'+label+'">';
-    el.querySelector("input").checked=!!base[k];return el;
+    return el;
   }));
+  fillHabits(base);
   for(const [k] of [...ranges,...metabolic,...toggles])$("sim-"+k).oninput=()=>queueSimulation();
   $("plans").replaceChildren();$("plan-status").textContent="";
   $("target").value=Math.max(5,Math.min(40,Math.floor(baseline.risk_probability*.75)));
@@ -56,8 +65,9 @@ function readSimulation(){
   }
   for(const [k] of metabolic)p[k]=+$("sim-"+k).value;
   for(const [k,,no,yes] of toggles){
-    p[k]=+$("sim-"+k).checked;
-    $("read-"+k).textContent=(p[k]?yes:no)+"（原"+(base[k]?yes:no)+"）";
+    p[k]=habitValue(k);
+    const state=k==="smoke"&&base.smoke&&!p.smoke?"模拟戒烟":p[k]?yes:no;
+    $("read-"+k).textContent=state+"（原"+(base[k]?yes:no)+"）";
   }
   return p;
 }
@@ -103,7 +113,7 @@ function planCard(item,i,hit){
     const p=item.target_params;
     if(["height","gender","age_years","alco"].some(k=>p[k]!==base[k]))return showToast("方案与原始评估不符，请重新规划","error");
     for(const [k] of [...ranges,...metabolic])$("sim-"+k).value=p[k];
-    for(const [k] of toggles)$("sim-"+k).checked=!!p[k];
+    fillHabits(p);
     queueSimulation(btn);
     $("benefit").scrollIntoView({behavior:"smooth",block:"nearest"});
   };
