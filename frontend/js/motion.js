@@ -4,7 +4,7 @@ class Motion extends Plot {
     this.age=55;this.trail=true;
     this.names=["不吸烟 + 规律运动","不吸烟 + 久坐","吸烟 + 运动","吸烟 + 久坐"];
     $("motion-mode").onchange=()=>{
-      this.pause();this.age=this.real?55:30;this.update(this.rows,this.gap,this.stream);
+      this.pause();this.age=this.real?55:30;this.update(this.rows,this.gap);
     };
     $("age-range").oninput=e=>{
       const next=+e.target.value;
@@ -46,12 +46,12 @@ class Motion extends Plot {
     this.draw();
   }
   get sourceLabel(){
-    return !this.real?"合成演示":this.stream?"含演示数据 · 单岁":this.gap?"实测分组 · ±2 岁":"实测分组 · 单岁";
+    return !this.real?"合成演示":this.gap?"实测分组 · ±2 岁":"实测分组 · 单岁";
   }
-  update(rows,gap,stream=false){
+  update(rows,gap){
     const wasPlaying=!!this.frame;
     const previous=this.years?.join();
-    this.rows=rows;this.gap=gap;this.stream=stream;this.tip.hidden=true;
+    this.rows=rows;this.gap=gap;this.tip.hidden=true;
     this.lastLabel=null;
     const frames=new Map();
     const at=age=>{
@@ -93,7 +93,7 @@ class Motion extends Plot {
     const span=years.length>1?years[0]+"–"+years.at(-1):years[0];
     $("motion-note").textContent=!years.length?"当前筛选范围内暂无可展示分组":
       !this.real?"合成演示 · "+span+" 岁，轨迹、人数与患病率为模拟值，不随筛选改变。":
-      (stream?"含演示数据 · ":"")+(gap?"前后各 2 岁的滑动窗口，至少 5 人。":"按单岁四舍五入分组。")+
+      (gap?"前后各 2 岁的滑动窗口，至少 5 人。":"按单岁四舍五入分组。")+
       "有效年龄 "+span+" 岁，共 "+years.length+" 帧，跳过缺年。久坐指未规律运动，各年龄为人群对比，非个人随访。";
     if(wasPlaying&&previous!==years.join()){cancelAnimationFrame(this.frame);this.frame=null}
     const nearest=years.reduce((a,b)=>Math.abs(b-this.age)<Math.abs(a-this.age)?b:a,years[0]);

@@ -70,9 +70,9 @@ const Cohort = (() => {
       avg_bmi:mean(bmi),avg_ap_hi:mean(hi,2),avg_risk:mean(risk),high_risk_count:high,
       high_risk_rate:mean(100*high),dist:dist.map(x=>mean(x*100)),bp:bp.map(x=>mean(x*100))};
   }
-  // 从现有联合分布有放回抽样，再扰动连续字段。演示流保留源样本的分值作为近似。
-  function generate(rows,count,senior=false,stream=false) {
-    const pool=senior?rows.filter(r=>r.age_years>=60&&(!stream||r.cardio===1)):rows;
+  // 从现有联合分布有放回抽样，再扰动连续字段，用于数据管理的模拟 CSV 生成。
+  function generate(rows,count,senior=false) {
+    const pool=senior?rows.filter(r=>r.age_years>=60):rows;
     if(!pool.length)throw Error("没有可抽样的记录，请更换人群或先导入数据");
     const noise=k=>Math.round((Math.random()+Math.random()-1)*k);
     return Array.from({length:count},(_,i)=>{

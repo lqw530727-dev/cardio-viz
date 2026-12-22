@@ -5,7 +5,7 @@ const charts = {
   heatmap: null,
   terrain:null, motion:null, sankey:null, explorer:null
 };
-let explorerRows=[],source=[],extra=[],streamTimer,activeParams=new URLSearchParams();
+let explorerRows=[],source=[],activeParams=new URLSearchParams();
 let ready=false,requestId=0,driftChart;
 const chartRenderers = {bubble:renderBubble, radar:renderRadar, heatmap:renderHeatmap, sankey:renderSankey, explorer:renderExplorer};
 let renderedChartData;
@@ -183,15 +183,11 @@ function setSampleStatuses(data,message="等待数据加载",names=Object.keys(p
     el.title=status.tip;
   }
 }
-function stopStream(){
-  clearInterval(streamTimer);streamTimer=null;extra=[];
-  $("stream").textContent="▷ 数据流演示";$("stream-info").hidden=true;
-}
 function syncTools(){
   const busy=pointRendering.size>0;
   $("btn-refresh").disabled=loading;
-  $("btn-export-report").disabled=!ready||loading||busy||pdfBusy||!!extra.length||!rowsValid||!aggregates?.overview.total_count;
-  $("btn-export-report").title=extra.length?"停止演示后可导出实测数据":busy?"等待点图完整绘制":"导出筛选结果与当前图表";
+  $("btn-export-report").disabled=!ready||loading||busy||pdfBusy||!rowsValid||!aggregates?.overview.total_count;
+  $("btn-export-report").title=busy?"等待点图完整绘制":"导出筛选结果与当前图表";
   for(const key of ["bubble","explorer"]){
     const button=$(key+"-export");
     button.disabled=!ready||loading||pointRendering.has(key)||!renderedChartData?.overview.total_count;
@@ -199,7 +195,6 @@ function syncTools(){
     $(key+"-sample-size").disabled=$(key+"-point-mode").value==="full";
     $(key+"-point-note").hidden=loading||!pointRendering.has(key);
   }
-  $("stream").disabled=(!ready||!rowsValid||loading)&&!extra.length;
 }
 function mergePointSet(data,key,point){
   const metadata={...data.point_sampling,[key]:point.sampling};
@@ -222,9 +217,9 @@ function applyPointDisplay(name){
   // Display-only changes reuse synchronized details and update only this
   // card's dataset, ECharts instance, metadata and export state.
   if(ready&&rowsValid&&!loading&&renderedChartData){
-    const rows=Cohort.filter(extra.length?source.concat(extra):source,activeParams);
+    const rows=Cohort.filter(source,activeParams);
     const key=pointKeys[name],point=Cohort.pointSet(rows,pointDisplays[name],key);
-    if(aggregates&&!extra.length)aggregates=mergePointSet(aggregates,key,point);
+    if(aggregates)aggregates=mergePointSet(aggregates,key,point);
     renderedChartData=mergePointSet(renderedChartData,key,point);
     setSampleStatuses(renderedChartData,undefined,[name]);
     renderPointChart(renderedChartData,name);
@@ -286,20 +281,17 @@ async function refresh(force=true) {
       if(mismatch)data={...data,...Cohort.pointData(Cohort.filter(rows,activeParams),pointDisplays)};
     }
     source=rows||[];rowsValid=!!rows;
-    const stoppedDemo=!rowsValid&&(extra.length||streamTimer);
-    if(stoppedDemo)stopStream();
     aggregates=data||null;
     ready=true;
     charts.terrain.update(risk.value);
     renderAll(true);
-    if(!rowsValid)dashboardStatus("明细未能与汇总同步，分布对比和报告已停用。"+(stoppedDemo?"数据流演示已停止。":"")+"请刷新数据。");
+    if(!rowsValid)dashboardStatus("明细未能与汇总同步，分布对比和报告已停用。请刷新数据。");
     else if(!data)dashboardStatus("汇总接口暂不可用，已用记录明细计算图表。请刷新后再导出。");
     else if(!data.gapminder)dashboardStatus("当前为旧版后台，动态气泡按单岁分组。使用 V2 后端可启用平滑轨迹和 PDF。");
     else dashboardStatus();
   }catch(err){
     if(id!==requestId)return;
     ready=false;rowsValid=false;source=[];aggregates=null;
-    if(extra.length||streamTimer)stopStream();
     setSampleStatuses(null,"同步失败 · 暂保留上次图表");
     dashboardStatus("本次同步失败，页面可能保留上次图表。请检查服务后刷新。"+err.message);
   }finally{if(id===requestId){loading=false;syncTools()}}
@@ -310,11 +302,10 @@ function scheduleRefresh(){
 function renderAll(fromRefresh=false){
   if(!ready||(loading&&!fromRefresh))return;
   syncTools();
-  const all=extra.length?source.concat(extra):source;
-  const rows=Cohort.filter(all,activeParams);
-  const data=extra.length||!aggregates?Cohort.analytics(rows,pointDisplays):aggregates;
+  const rows=Cohort.filter(source,activeParams);
+  const data=!aggregates?Cohort.analytics(rows,pointDisplays):aggregates;
   renderKPIs(data.overview);
-  charts.motion.update(rows,data.gapminder,!!extra.length);
+  charts.motion.update(rows,data.gapminder);
   explorerRows=data.scatter_3d;
   setSampleStatuses(data);
   charts.distribution.update(rows);
@@ -330,36 +321,17 @@ function renderAll(fromRefresh=false){
       if(name!=="heatmap")c.setOption({tooltip:{confine:true,backgroundColor:panelColor(),textStyle:{color:ink()}}});
     }
   }
-  if(extra.length)$("stream-info").textContent=`数据流演示 · 已加入 ${extra.length.toLocaleString()} 条高龄患病模拟样本，当前筛选命中 ${rows.filter(r=>r.id<0).length} 条。风险分沿用抽样源，停止即还原。`;
 }
 function renderKPIs(ov){
   const n=ov.total_count;
   $("kpi-total").textContent=n.toLocaleString();
-  $("kpi-version").textContent=extra.length?"包含模拟样本 · 仅本页":rowsValid?"全库 "+source.length.toLocaleString()+" 条记录":"后台筛选汇总";
+  $("kpi-version").textContent=rowsValid?"全库 "+source.length.toLocaleString()+" 条记录":"后台筛选汇总";
   $("kpi-disease-rate").textContent=n?ov.disease_rate+"%":"—";
   $("kpi-disease-count").textContent="患病样本 "+ov.disease_count.toLocaleString()+" 人";
   $("kpi-ap-hi").textContent=n?ov.avg_ap_hi+" mmHg":"—";
   $("kpi-age-bmi").textContent=n?`平均年龄 ${ov.avg_age} 岁 · BMI ${ov.avg_bmi}`:"无匹配记录";
   $("kpi-high-risk-rate").textContent=n?ov.high_risk_rate+"%":"—";
   $("kpi-high-risk-count").textContent="高风险样本 "+ov.high_risk_count.toLocaleString()+" 人";
-  if(extra.length)$("kpi-total").animate([{opacity:.5,transform:"translateY(4px)"},{opacity:1,transform:"none"}],380);
-}
-function toggleStream(){
-  if(extra.length||streamTimer){
-    stopStream();renderAll();return;
-  }
-  if(!ready)return showToast("请等数据加载完成");
-  function batch(){
-    if(loading||!ready||!rowsValid||pointRendering.size)return;
-    try{
-      const newRows=Cohort.generate(source,500,true,true);
-      for(const r of newRows)r.id-=extra.length;
-      extra.push(...newRows);renderAll();
-      if(extra.length>=10000){clearInterval(streamTimer);streamTimer=null;$("stream").textContent="还原演示数据"}
-    }catch(err){clearInterval(streamTimer);streamTimer=null;$("stream-info").hidden=true;$("stream").textContent="▷ 数据流演示";showToast(err.message,"error")}
-  }
-  $("stream").textContent="Ⅱ 停止并还原";$("stream-info").hidden=false;
-  streamTimer=setInterval(batch,1500);batch();
 }
 function checkImport(){
   try{
@@ -377,7 +349,7 @@ function checkImport(){
 function showDrift(){
   const {before,after,count,time}=JSON.parse(localStorage.getItem("cv-import-v3.1"));
   $("drift").hidden=false;
-  $("drift-title").textContent=new Date(time).toLocaleString()+" · 导入 "+Number(count)+" 条 · 全库快照，不受当前筛选或数据流影响";
+  $("drift-title").textContent=new Date(time).toLocaleString()+" · 导入 "+Number(count)+" 条 · 全库快照，不受当前筛选影响";
   $("drift-stats").replaceChildren();
   for(const [key,title,unit] of [["total_count","记录数","条"],["disease_rate","患病率","百分点"],["avg_ap_hi","平均收缩压","mmHg"],["avg_bmi","平均 BMI",""],["avg_risk","平均风险分","百分点"]]){
     const el=document.createElement("div");
@@ -794,7 +766,6 @@ $("btn-reset-filter").onclick=()=>{
   charts.terrain.setLevel(1);
   document.querySelectorAll(".dashboard-filter .filter-item select").forEach(el=>el.value="");loadDashboard();
 };
-$("stream").onclick=toggleStream;
 $("compare").onclick=()=>{showDrift();$("drift").scrollIntoView({behavior:"smooth"})};
 $("hide-drift").onclick=()=>$("drift").hidden=true;
 window.addEventListener("themechange",()=>{
