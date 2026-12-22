@@ -5,6 +5,8 @@ const Cohort = (() => {
   const chol = ["正常","偏高","很高"];
   const systolicRanges = ["<120", "120–139", "140–159", "160–179", "≥180"];
   const highRiskScore = 65;
+  const displayLimit = 1200;
+  const sampleSeed = 42;
   const fields = "age_years gender height weight ap_hi ap_lo cholesterol gluc smoke alco active cardio".split(" ");
   const ageBin = a => a<40?0:a<50?1:a<55?2:a<60?3:4;
   const systolicBin = s => s<120?0:s<140?1:s<160?2:s<180?3:4;
@@ -39,7 +41,7 @@ const Cohort = (() => {
     return pending;
   }
   function filter(rows,params) {
-    const entries=Array.from(params).filter(([k,v])=>v!==""&&!["page","page_size","sample_size"].includes(k));
+    const entries=Array.from(params).filter(([k,v])=>v!==""&&!["page","page_size","sample_size","point_mode","bubble_mode","bubble_sample_size","explorer_mode","explorer_sample_size"].includes(k));
     if(!entries.length) return rows;
     return rows.filter(row=>entries.every(([k,v])=>{
       if(k==="min_age")return row.age_years>=+v;
@@ -103,10 +105,61 @@ const Cohort = (() => {
     }
     return bins;
   }
-  function analytics(rows) {
-    const sample=[], links=new Map(), groups=[Array(7).fill(0),Array(7).fill(0)];
-    const step=Math.max(1,rows.length/1200);
-    for(let i=0; i<rows.length && sample.length<1200; i+=step) sample.push(rows[Math.floor(i)]);
+  // Same stable stratum order, exact largest-remainder quotas and PRNG as the backend.
+  function displaySample(rows,size) {
+    if(rows.length<=size)return rows;
+    const strata=new Map();
+    for(const r of rows){
+      const key=r.cardio*3+r.cholesterol-1;
+      if(!strata.has(key))strata.set(key,[]);
+      strata.get(key).push(r);
+    }
+    const groups=[...strata.entries()].sort((a,b)=>a[0]-b[0]).map(([,g])=>g.sort((a,b)=>a.id-b.id));
+    const minimum=Number(size>=groups.length),remaining=size-minimum*groups.length;
+    const capacities=groups.map(g=>g.length-minimum),denom=capacities.reduce((a,b)=>a+b,0);
+    const quotas=capacities.map(cap=>minimum+Math.floor(remaining*cap/denom));
+    let missing=size-quotas.reduce((a,b)=>a+b,0);
+    const order=capacities.map((cap,i)=>[i,(remaining*cap)%denom]).sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+    for(const [i] of order)if(missing&&quotas[i]<groups[i].length){quotas[i]++;missing--;}
+    let state=sampleSeed;
+    function random(){
+      state=(state+0x6D2B79F5)|0;
+      let t=Math.imul(state^(state>>>15),state|1);
+      t^=t+Math.imul(t^(t>>>7),t|61);
+      return ((t^(t>>>14))>>>0)/4294967296;
+    }
+    const sample=[];
+    for(let k=0;k<groups.length;k++){
+      const pool=groups[k],n=quotas[k];
+      for(let i=0;i<n;i++){
+        const j=i+Math.floor(random()*(pool.length-i));
+        [pool[i],pool[j]]=[pool[j],pool[i]];
+      }
+      for(let i=0;i<n;i++)sample.push(pool[i]);
+    }
+    return sample;
+  }
+  function pointSet(rows,display,key,cache=new Map()){
+    const limit=Math.max(1,Math.trunc(display.size)||displayLimit);
+    const size=display.mode==="full"?rows.length:Math.min(rows.length,limit);
+    if(!cache.has(size))cache.set(size,displaySample(rows,size));
+    const sample=cache.get(size);
+    const sampling={population_count:rows.length,display_count:sample.length,mode:display.mode,
+      limit:display.mode==="sample"?limit:null,
+      method:rows.length>sample.length?"stratified_without_replacement":"all",
+      strata:rows.length>sample.length?["cardio","cholesterol"]:[],seed:rows.length>sample.length?sampleSeed:null};
+    const values=key==="bubble"?sample.map(r=>[r.ap_hi,r.ap_lo,r.bmi,r.cardio,r.cholesterol,r.age_years,r.id]):
+      sample.map(r=>[r.age_years,r.ap_hi,r.bmi,r.cardio,r.cholesterol,r.risk_score,r.id]);
+    return {values,sampling};
+  }
+  function pointData(rows,displays={}){
+    const cache=new Map(),defaults={mode:"sample",size:displayLimit};
+    const b=pointSet(rows,displays.bubble??defaults,"bubble",cache);
+    const e=pointSet(rows,displays.explorer??defaults,"scatter_3d",cache);
+    return {sampling:e.sampling,point_sampling:{bubble:b.sampling,scatter_3d:e.sampling},bubble:b.values,scatter_3d:e.values};
+  }
+  function analytics(rows,displays) {
+    const links=new Map(),groups=[Array(7).fill(0),Array(7).fill(0)];
     for(const r of rows) {
       const a=groups[r.cardio];
       a[0]+=r.age_years; a[1]+=r.bmi; a[2]+=r.ap_hi; a[3]+=r.ap_lo; a[4]+=r.cholesterol; a[5]+=r.gluc; a[6]++;
@@ -118,8 +171,7 @@ const Cohort = (() => {
     const mean=g=>g.slice(0,6).map(v=>g[6]?round(v/g[6]):null);
     return {
       overview:summary(rows),
-      scatter_3d:sample.map(r=>[r.age_years,r.ap_hi,r.bmi,r.cardio,r.cholesterol,r.risk_score,r.id]),
-      bubble:sample.map(r=>[r.ap_hi,r.ap_lo,r.bmi,r.cardio,r.cholesterol,r.age_years,r.id]),
+      ...pointData(rows,displays),
       radar:{indicators:["年龄 (岁)","BMI","收缩压","舒张压","胆固醇","血糖"].map((name,i)=>({name,max:[75,40,180,110,3,3][i]})),healthy:mean(groups[0]),disease:mean(groups[1])},
       heatmap:{x_labels:ages,y_labels:levels,data:matrix(rows).filter(b=>b.n).map(b=>[b.x,b.y,b.rate,b.n,b.bmi])},
       sankey:{nodes:[...new Set([...links.keys()].flatMap(k=>k.split("|")))].map(name=>({name})),
@@ -127,5 +179,5 @@ const Cohort = (() => {
     };
   }
   return {ages,levels,chol,systolicRanges,fields,load,invalidate(){pending=null},filter,summary,generate,toCSV,analytics,matrix,
-    highRiskScore,clamp,round};
+    highRiskScore,displayLimit,pointSet,pointData,clamp,round};
 })();

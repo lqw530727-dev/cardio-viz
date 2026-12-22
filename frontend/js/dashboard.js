@@ -9,6 +9,20 @@ let explorerRows=[],source=[],extra=[],streamTimer,activeParams=new URLSearchPar
 let ready=false,requestId=0,driftChart;
 const chartRenderers = {bubble:renderBubble, radar:renderRadar, heatmap:renderHeatmap, sankey:renderSankey, explorer:renderExplorer};
 let renderedChartData;
+const pointDisplays={
+  bubble:{mode:"sample",size:Cohort.displayLimit},
+  explorer:{mode:"sample",size:Cohort.displayLimit}
+};
+const pointKeys={bubble:"bubble",explorer:"scatter_3d"};
+const pointRendering=new Set();
+const largePointThreshold=4000;
+function pointPerformance(n){
+  return n>largePointThreshold?{progressive:2500,progressiveThreshold:largePointThreshold,progressiveChunkMode:"mod"}:{progressive:0};
+}
+function pointBusy(name,busy){
+  if(busy)pointRendering.add(name);else pointRendering.delete(name);
+  syncTools();
+}
 const SANKEY_NODE_COLORS = {
   女性: "#ec4899",
   男性: "#2563eb",
@@ -35,6 +49,7 @@ function initCharts() {
   charts.heatmap = echarts.init(document.getElementById("chart-heatmap"), darkTheme);
   charts.sankey = echarts.init(document.getElementById("chart-sankey"), darkTheme);
   charts.explorer = echarts.init(document.getElementById("chart-explorer"), darkTheme);
+  for(const key of ["bubble","explorer"])charts[key].on("finished",()=>pointBusy(key,false));
 
   charts.heatmap.on("click", (params) => {
     const cell = params && (params.value || (params.data && params.data.value) || params.data);
@@ -128,7 +143,10 @@ function getFilterQuery() {
     params.set("min_bmi",bmi.min);
     params.set("max_bmi",bmi.max);
   }
-  params.set("sample_size", "1200");
+  for(const [name,display] of Object.entries(pointDisplays)){
+    params.set(name+"_mode",display.mode);
+    params.set(name+"_sample_size",String(display.size));
+  }
   return params.toString();
 }
 
@@ -137,11 +155,92 @@ function dashboardStatus(text=""){
   $("data-notice").textContent=text;
   $("data-notice").hidden=!text;
 }
+function sampleStatus(data,key){
+  const total=data.overview.total_count,points=data[key].length;
+  const meta=data.point_sampling?.[key]??data.sampling;
+  const mode=meta?.mode??pointDisplays[key==="bubble"?"bubble":"explorer"].mode;
+  const method=total===0?"无匹配记录":points===total?(mode==="full"?"全量绘制":"抽样数覆盖全部 · 全部绘制"):
+    meta?.method==="stratified_without_replacement"?"分层随机不放回 · 固定种子":
+    meta?.method==="random_without_replacement"?"随机不放回 · 固定种子":"抽样展示";
+  const scope="绘图点数为图表读入的真实记录数；重叠、缩放或隐藏图例只影响可见点，不改变统计口径。";
+  return {
+    counts:`全量统计 ${total.toLocaleString()} 条 · 绘图 ${points.toLocaleString()} 点`,
+    method,
+    tip:total===0?"当前筛选无匹配记录。":points===total?"当前筛选范围的全部记录均参与统计和绘图。"+scope:
+      `先筛选全部记录并统计，再抽取 ${points.toLocaleString()} 条用于绘图。`+
+      (meta?.method==="stratified_without_replacement"?` 以患病状态 × 胆固醇等级组合分层，样本数足够时每个非空层至少一条，剩余按比例分配；层内不放回随机抽样，固定种子 ${meta.seed}。`:
+        meta?.method==="random_without_replacement"?` 随机不放回抽样，固定种子 ${meta.seed}。`:"")+scope
+  };
+}
+function setSampleStatuses(data,message="等待数据加载",names=Object.keys(pointKeys)){
+  for(const name of names){
+    const id=name==="bubble"?"bubble-count":"explore-count",key=pointKeys[name];
+    const el=$(id),counts=el.querySelector(".sample-counts"),method=el.querySelector(".sample-method");
+    const status=data?sampleStatus(data,key):{counts:message,method:"",tip:message};
+    counts.textContent=status.counts;
+    method.textContent=status.method;
+    method.hidden=!status.method;
+    el.title=status.tip;
+  }
+}
+function stopStream(){
+  clearInterval(streamTimer);streamTimer=null;extra=[];
+  $("stream").textContent="▷ 数据流演示";$("stream-info").hidden=true;
+}
 function syncTools(){
+  const busy=pointRendering.size>0;
   $("btn-refresh").disabled=loading;
-  $("btn-export-report").disabled=!ready||loading||pdfBusy||!!extra.length||!rowsValid||!aggregates?.overview.total_count;
-  $("btn-export-report").title=extra.length?"停止演示后可导出实测数据":"导出筛选结果与当前图表";
+  $("btn-export-report").disabled=!ready||loading||busy||pdfBusy||!!extra.length||!rowsValid||!aggregates?.overview.total_count;
+  $("btn-export-report").title=extra.length?"停止演示后可导出实测数据":busy?"等待点图完整绘制":"导出筛选结果与当前图表";
+  for(const key of ["bubble","explorer"]){
+    const button=$(key+"-export");
+    button.disabled=!ready||loading||pointRendering.has(key)||!renderedChartData?.overview.total_count;
+    button.title=pointRendering.has(key)?"正在分批绘制，请稍候":"导出当前点图 PNG";
+    $(key+"-sample-size").disabled=$(key+"-point-mode").value==="full";
+    $(key+"-point-note").hidden=loading||!pointRendering.has(key);
+  }
   $("stream").disabled=(!ready||!rowsValid||loading)&&!extra.length;
+}
+function mergePointSet(data,key,point){
+  const metadata={...data.point_sampling,[key]:point.sampling};
+  return {...data,[key]:point.values,point_sampling:metadata,sampling:metadata.scatter_3d??data.sampling};
+}
+function applyPointDisplay(name){
+  const mode=$(name+"-point-mode").value;
+  const input=$(name+"-sample-size"),previous=pointDisplays[name];
+  const size=mode==="sample"?Number(input.value):previous.size;
+  if(!Number.isSafeInteger(size)||size<1||size>2147483647){
+    input.disabled=false;input.reportValidity();return;
+  }
+  const changed=mode!==previous.mode||size!==previous.size;
+  pointDisplays[name]={mode,size};
+  input.value=String(size);
+  syncTools();
+  if(!changed)return;
+  activeParams.set(name+"_mode",mode);
+  activeParams.set(name+"_sample_size",String(size));
+  // Display-only changes reuse synchronized details and update only this
+  // card's dataset, ECharts instance, metadata and export state.
+  if(ready&&rowsValid&&!loading&&renderedChartData){
+    const rows=Cohort.filter(extra.length?source.concat(extra):source,activeParams);
+    const key=pointKeys[name],point=Cohort.pointSet(rows,pointDisplays[name],key);
+    if(aggregates&&!extra.length)aggregates=mergePointSet(aggregates,key,point);
+    renderedChartData=mergePointSet(renderedChartData,key,point);
+    setSampleStatuses(renderedChartData,undefined,[name]);
+    renderPointChart(renderedChartData,name);
+    syncTools();
+  }else refresh(false);
+}
+function renderPointChart(data,name){
+  const key=pointKeys[name],chart=charts[name];
+  if(name==="explorer")explorerRows=data[key];
+  chart.getDom().classList.toggle("empty",!data[key].length);
+  if(!data[key].length){chart.clear();pointBusy(name,false);}
+  else if(name==="bubble")renderBubble(data.bubble);
+  else renderExplorer();
+}
+function renderPointCharts(data){
+  for(const name of Object.keys(pointKeys))renderPointChart(data,name);
 }
 function loadDashboard(){
   const params=new URLSearchParams(getFilterQuery());
@@ -155,6 +254,7 @@ async function refresh(force=true) {
   const id=++requestId, query=activeParams.toString();
   loading=true;syncTools();
   dashboardStatus("正在同步当前筛选范围的统计与图表…");
+  setSampleStatuses(null,"正在同步 · 暂保留上次图表");
   try{
     const riskContext = new URLSearchParams();
     for (const key of ["gender","age_group","bp_level","systolic_bin","smoke","cardio"]) {
@@ -168,41 +268,60 @@ async function refresh(force=true) {
     if(detail.status==="rejected"&&agg.status==="rejected")throw agg.reason;
     let rows=detail.value;
     let data=agg.value;
+    if(!data&&!force)return refresh(true);
     if(data&&rows&&data.overview.total_count!==Cohort.filter(rows,activeParams).length){
       if(!force)return refresh(true);
       rows=null;
     }
+    // Also supports older servers whose dashboard route does not know point_mode.
+    // The same complete synchronized detail scope can generate exact point arrays locally.
+    if(data&&rows){
+      const mismatch=Object.entries(pointKeys).some(([name,key])=>{
+        const display=pointDisplays[name],meta=data.point_sampling?.[key];
+        const expected=display.mode==="full"?data.overview.total_count:Math.min(data.overview.total_count,display.size);
+        return meta?.mode!==display.mode||meta?.display_count!==expected||data[key].length!==expected||
+          (display.mode==="sample"&&meta?.limit!==display.size)||
+          (expected<data.overview.total_count&&meta?.method!=="stratified_without_replacement");
+      });
+      if(mismatch)data={...data,...Cohort.pointData(Cohort.filter(rows,activeParams),pointDisplays)};
+    }
     source=rows||[];rowsValid=!!rows;
+    const stoppedDemo=!rowsValid&&(extra.length||streamTimer);
+    if(stoppedDemo)stopStream();
     aggregates=data||null;
     ready=true;
     charts.terrain.update(risk.value);
-    renderAll();
-    if(!rowsValid)dashboardStatus("明细未能与汇总同步，分布对比和报告已停用。请刷新数据。");
+    renderAll(true);
+    if(!rowsValid)dashboardStatus("明细未能与汇总同步，分布对比和报告已停用。"+(stoppedDemo?"数据流演示已停止。":"")+"请刷新数据。");
     else if(!data)dashboardStatus("汇总接口暂不可用，已用记录明细计算图表。请刷新后再导出。");
     else if(!data.gapminder)dashboardStatus("当前为旧版后台，动态气泡按单岁分组。使用 V2 后端可启用平滑轨迹和 PDF。");
     else dashboardStatus();
   }catch(err){
     if(id!==requestId)return;
     ready=false;rowsValid=false;source=[];aggregates=null;
+    if(extra.length||streamTimer)stopStream();
+    setSampleStatuses(null,"同步失败 · 暂保留上次图表");
     dashboardStatus("本次同步失败，页面可能保留上次图表。请检查服务后刷新。"+err.message);
   }finally{if(id===requestId){loading=false;syncTools()}}
 }
 function scheduleRefresh(){
   clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>refresh(true),350);
 }
-function renderAll(){
-  if(!ready)return;
+function renderAll(fromRefresh=false){
+  if(!ready||(loading&&!fromRefresh))return;
   syncTools();
   const all=extra.length?source.concat(extra):source;
   const rows=Cohort.filter(all,activeParams);
-  const data=extra.length||!aggregates?Cohort.analytics(rows):aggregates;
+  const data=extra.length||!aggregates?Cohort.analytics(rows,pointDisplays):aggregates;
   renderKPIs(data.overview);
   charts.motion.update(rows,data.gapminder,!!extra.length);
   explorerRows=data.scatter_3d;
-  $("explore-count").textContent="当前抽样 "+explorerRows.length.toLocaleString()+" 条";
+  setSampleStatuses(data);
   charts.distribution.update(rows);
   renderedChartData=data;
+  renderPointCharts(data);
   for(const [name,render] of Object.entries(chartRenderers)){
+    if(name==="bubble"||name==="explorer")continue;
     const c=charts[name];
     c.getDom().classList.toggle("empty",name!=="heatmap"&&!data.overview.total_count);
     if(!data.overview.total_count&&name!=="heatmap")c.clear();
@@ -227,11 +346,11 @@ function renderKPIs(ov){
 }
 function toggleStream(){
   if(extra.length||streamTimer){
-    clearInterval(streamTimer);streamTimer=null;extra=[];
-    $("stream").textContent="▷ 数据流演示";$("stream-info").hidden=true;renderAll();return;
+    stopStream();renderAll();return;
   }
   if(!ready)return showToast("请等数据加载完成");
   function batch(){
+    if(loading||!ready||!rowsValid||pointRendering.size)return;
     try{
       const newRows=Cohort.generate(source,500,true,true);
       for(const r of newRows)r.id-=extra.length;
@@ -340,6 +459,8 @@ function dashboardGridColor(darkColor) {
 }
 function renderBubble(rows) {
   const fontSize=dashboardLabelSize(charts.bubble.getDom());
+  const large=rows.length>largePointThreshold;
+  pointBusy("bubble",large);
   const healthy = rows.filter((r) => r[3] === 0);
   const disease = rows.filter((r) => r[3] === 1);
   const cholText = { 1: "正常", 2: "偏高", 3: "远高于正常" };
@@ -352,8 +473,9 @@ function renderBubble(rows) {
     }));
 
   charts.bubble.setOption({
+    animation:!large,
     tooltip: {
-      textStyle:{fontSize:Math.max(14,fontSize-2)},
+      confine:true,backgroundColor:panelColor(),textStyle:{color:ink(),fontSize:Math.max(14,fontSize-2)},
       formatter: (p) => {
         const d = p.value;
         return `
@@ -373,7 +495,7 @@ function renderBubble(rows) {
     grid: { left: 32 + fontSize*2, right: 24, top: 46, bottom: 64 + fontSize },
     dataZoom: [
       { type: "inside" },
-      { type: "slider", height: 18, bottom: 8, textStyle:{color:ink(),fontSize:Math.max(12,fontSize-3)}, ...lightZoomStyle() },
+      { type: "slider", height: 18, bottom: 8,showDataShadow:!large, textStyle:{color:ink(),fontSize:Math.max(12,fontSize-3)}, ...lightZoomStyle() },
     ],
     xAxis: {
       axisLabel:{color:ink(),fontSize},nameTextStyle:{color:ink(),fontSize},name: "收缩压(mmHg)",
@@ -394,6 +516,7 @@ function renderBubble(rows) {
         name: "未患病",
         type: "scatter",
         data: formatData(healthy),
+        ...pointPerformance(rows.length),
         symbolSize: (val) => Math.max(6, Math.min(24, (val[2] - 14) * 0.85)),
         itemStyle: { color: "rgba(2, 132, 199, 0.65)", borderColor: "#0369a1", borderWidth: 1 },
       },
@@ -401,6 +524,7 @@ function renderBubble(rows) {
         name: "患心血管疾病",
         type: "scatter",
         data: formatData(disease),
+        ...pointPerformance(rows.length),
         symbolSize: (val) => Math.max(6, Math.min(24, (val[2] - 14) * 0.85)),
         itemStyle: { color: "rgba(220, 38, 38, 0.65)", borderColor: "#991b1b", borderWidth: 1 },
       },
@@ -583,7 +707,9 @@ const EXPLORE_FIELDS = {
 
 function renderExplorer() {
   const fontSize=dashboardLabelSize(charts.explorer.getDom());
-  if (!explorerRows.length) return charts.explorer.clear();
+  if (!explorerRows.length) {charts.explorer.clear();pointBusy("explorer",false);return;}
+  const large=explorerRows.length>largePointThreshold;
+  pointBusy("explorer",large);
   const xKey = Number(document.getElementById("explore-x").value);
   const yKey = Number(document.getElementById("explore-y").value);
   const colorKey = Number(document.getElementById("explore-color").value);
@@ -594,16 +720,17 @@ function renderExplorer() {
   const series = colorValues.map((groupValue) => ({
     name: colorKey === 3 ? (groupValue ? "患病" : "未患病") : `胆固醇等级 ${groupValue}`,
     type: "scatter",
+    ...pointPerformance(explorerRows.length),
     data: explorerRows.filter((r) => EXPLORE_FIELDS[colorKey].value(r) === groupValue).map((r) => ({
       value: [EXPLORE_FIELDS[xKey].value(r), EXPLORE_FIELDS[yKey].value(r), r[3], r[4], r[5], r[6]],
       symbolSize: Math.max(6, Math.min(22, sizeKey === 4 ? 5 + r[4] * 3 : sizeKey === 2 ? r[2] * .45 : 5 + r[5] * .12)),
     })),
     itemStyle: { color: palette[groupValue] || "#a78bfa", opacity: .72, borderColor: "rgba(255,255,255,.45)", borderWidth: .5 },
-    emphasis: { focus: "series", itemStyle: { opacity: 1, borderColor: "#fff", borderWidth: 1.5 } },
+    emphasis: { focus: large?"none":"series", itemStyle: { opacity: 1, borderColor: "#fff", borderWidth: 1.5 } },
   }));
   charts.explorer.setOption({
-    animationDuration: 450,
-    tooltip: { trigger: "item", textStyle:{fontSize:Math.max(14,fontSize-2)}, formatter: (p) => {
+    animation:!large,animationDuration: 450,
+    tooltip: { trigger: "item",confine:true,backgroundColor:panelColor(), textStyle:{color:ink(),fontSize:Math.max(14,fontSize-2)}, formatter: (p) => {
       const v=p.value;
       return `<b>${p.seriesName}</b><br/>${EXPLORE_FIELDS[xKey].name}：${v[0]}<br/>${EXPLORE_FIELDS[yKey].name}：${v[1]}<br/>状态：${v[2] ? "患病" : "未患病"}<br/>胆固醇等级：${v[3]}<br/>模型风险分：${v[4]}%<br/>记录 ID：${v[5]}<br/><span style="color:#94a3b8">点击散点可筛选患病状态</span>`;
     }},
@@ -611,7 +738,7 @@ function renderExplorer() {
     grid: { left: 54+fontSize*2, right: 28, top: 48, bottom: 62+fontSize },
     xAxis: { name: EXPLORE_FIELDS[xKey].name, nameLocation: "middle", nameGap: fontSize+17, axisLabel: {color:ink(),fontSize}, nameTextStyle:{color:ink(),fontSize}, splitLine:{lineStyle:{color:dashboardGridColor("rgba(148,163,184,.12)")}}, axisLine:{lineStyle:{color:"#475569"}} },
     yAxis: { name: EXPLORE_FIELDS[yKey].name, nameLocation: "middle", nameGap: Math.max(48,fontSize*2+8), axisLabel: {color:ink(),fontSize}, nameTextStyle:{color:ink(),fontSize}, splitLine:{lineStyle:{color:dashboardGridColor("rgba(148,163,184,.12)")}}, axisLine:{lineStyle:{color:"#475569"}} },
-    dataZoom: [{type:"inside"},{type:"slider",height:14,bottom:8,borderColor:"#334155",textStyle:{color:ink(),fontSize:Math.max(12,fontSize-3)},backgroundColor:panelColor(),fillerColor:"rgba(56,189,248,.16)",...lightZoomStyle()}],
+    dataZoom: [{type:"inside"},{type:"slider",height:14,bottom:8,borderColor:"#334155",showDataShadow:!large,textStyle:{color:ink(),fontSize:Math.max(12,fontSize-3)},backgroundColor:panelColor(),fillerColor:"rgba(56,189,248,.16)",...lightZoomStyle()}],
     series,
   }, true);
 }
@@ -633,7 +760,8 @@ async function exportDashboardReport(){
       const number=card.querySelector(".chart-number")?.textContent;
       const title=card.querySelector(".chart-title, #explorer-title").textContent;
       const detail=key==="terrain"?" · 柱高为模型评分，柱色为样本患病率":
-        key==="motion"?" · "+charts.motion.sourceLabel+" · "+$("age-label").textContent:"";
+        key==="motion"?" · "+charts.motion.sourceLabel+" · "+$("age-label").textContent:
+        ["bubble","explorer"].includes(key)?" · "+sampleStatus(renderedChartData,key==="bubble"?"bubble":"scatter_3d").counts+" · "+sampleStatus(renderedChartData,key==="bubble"?"bubble":"scatter_3d").method:"";
       return chartImage((number?number+"  ":"")+title+detail,charts[key]);
     });
     await exportPdf("dashboard",{filters,overview,charts:snapshots},"CardioViz_大屏分析.pdf");
@@ -644,8 +772,17 @@ async function exportDashboardReport(){
 initCharts();
 window.addEventListener("DOMContentLoaded",()=>{loadDashboard();checkImport()});
 $("btn-apply-filter").onclick=loadDashboard;
-$("btn-explore-update").onclick=renderExplorer;
-["explore-x","explore-y","explore-color","explore-size"].forEach(id=>$(id).onchange=renderExplorer);
+for(const name of Object.keys(pointKeys)){
+  $(name+"-display-form").onsubmit=e=>{e.preventDefault();applyPointDisplay(name);};
+  $(name+"-point-mode").onchange=()=>{
+    const mode=$(name+"-point-mode").value,input=$(name+"-sample-size");
+    input.disabled=mode==="full";
+    if(mode==="sample"&&!input.checkValidity())input.value=pointDisplays[name].size;
+    applyPointDisplay(name);
+  };
+}
+$("btn-explore-update").onclick=()=>{if(!loading)renderExplorer()};
+["explore-x","explore-y","explore-color","explore-size"].forEach(id=>$(id).onchange=()=>{if(!loading)renderExplorer()});
 $("btn-export-report").onclick=()=>ready?exportDashboardReport():showToast("正在加载记录");
 $("btn-refresh").onclick=()=>refresh();
 $("clear-density-region").onclick=()=>{
@@ -655,7 +792,7 @@ $("clear-density-region").onclick=()=>{
 $("btn-reset-filter").onclick=()=>{
   riskSelection=null;
   charts.terrain.setLevel(1);
-  document.querySelectorAll(".dashboard-filter select").forEach(el=>el.value="");loadDashboard();
+  document.querySelectorAll(".dashboard-filter .filter-item select").forEach(el=>el.value="");loadDashboard();
 };
 $("stream").onclick=toggleStream;
 $("compare").onclick=()=>{showDrift();$("drift").scrollIntoView({behavior:"smooth"})};

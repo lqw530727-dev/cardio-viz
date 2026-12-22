@@ -18,7 +18,7 @@ try {
 <script src="js/echarts.min.js"></script>
 <script src="js/echarts-gl.min.js"></script>
 
-<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-light.1"/>
+<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-independent-points.1"/>
 </head>
 <body class="dashboard-page cv-design">
 <section aria-labelledby="welcome-title" class="welcome-cover" id="welcome-cover">
@@ -336,10 +336,18 @@ try {
 </div>
 <div class="chart-actions">
 <button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
-<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.bubble, '血压体型多维气泡图')">导出 PNG</button>
+<button class="btn btn-sm btn-outline" id="bubble-export" onclick="exportChartPng(charts.bubble, '血压体型多维气泡图')">导出 PNG</button>
 </div>
 </div>
 <div class="chart-meta chart-description"><span class="chart-meta-unit">X 收缩压</span> <span class="chart-meta-unit">Y 舒张压</span> <span class="chart-meta-unit">大小 BMI</span> <span class="chart-meta-unit">色 患病状态</span> <span class="chart-meta-unit">形 胆固醇</span></div>
+<form class="chart-point-controls" id="bubble-display-form" aria-label="血压-体型气泡图独立展示设置">
+  <label for="bubble-point-mode">展示</label>
+  <select id="bubble-point-mode" aria-label="血压-体型气泡图展示模式"><option value="sample" selected>抽样数据</option><option value="full">全量数据</option></select>
+  <label for="bubble-sample-size">数量</label>
+  <input id="bubble-sample-size" type="number" min="1" max="2147483647" step="1" value="1200" required aria-label="血压-体型气泡图抽样数量（条）"/>
+  <button class="btn btn-sm btn-outline" type="submit" id="bubble-point-apply">应用</button>
+</form>
+<div class="chart-sampling" id="bubble-count" aria-live="polite"><strong class="sample-counts">等待数据加载</strong><span class="sample-method" hidden></span><span class="point-rendering-note" id="bubble-point-note" hidden>分批绘制中…</span></div>
 <div class="chart-box" id="chart-bubble"></div>
 <div class="chart-footnote">胆固醇分级　● 正常　▲ 偏高　◆ 很高　·　点击气泡筛选患病状态</div>
 </div>
@@ -367,9 +375,16 @@ try {
 <div><h2 class="chart-title" id="explorer-title">自定义多维数据探索</h2></div></div>
 <div class="chart-actions">
 <button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
-<button class="btn btn-outline btn-sm" onclick="exportChartPng(charts.explorer,'自定义探索')">导出 PNG</button>
+<button class="btn btn-outline btn-sm" id="explorer-export" onclick="exportChartPng(charts.explorer,'自定义探索')">导出 PNG</button>
 </div></div>
-<div class="chart-meta chart-description" id="explore-count">等待数据加载</div>
+<form class="chart-point-controls" id="explorer-display-form" aria-label="自定义多维探索图独立展示设置">
+  <label for="explorer-point-mode">展示</label>
+  <select id="explorer-point-mode" aria-label="自定义多维探索图展示模式"><option value="sample" selected>抽样数据</option><option value="full">全量数据</option></select>
+  <label for="explorer-sample-size">数量</label>
+  <input id="explorer-sample-size" type="number" min="1" max="2147483647" step="1" value="1200" required aria-label="自定义多维探索图抽样数量（条）"/>
+  <button class="btn btn-sm btn-outline" type="submit" id="explorer-point-apply">应用</button>
+</form>
+<div class="chart-meta chart-description chart-sampling" id="explore-count" aria-live="polite"><strong class="sample-counts">等待数据加载</strong><span class="sample-method" hidden></span><span class="point-rendering-note" id="explorer-point-note" hidden>分批绘制中…</span></div>
 <div class="explorer-controls">
 <label class="filter-item"><span>X 轴指标</span><select id="explore-x"><option value="0">年龄（岁）</option><option value="1">收缩压（mmHg）</option><option selected="" value="2">BMI</option><option value="5">模型风险分（%）</option><option value="4">胆固醇等级</option></select></label>
 <label class="filter-item"><span>Y 轴指标</span><select id="explore-y"><option value="0">年龄（岁）</option><option selected="" value="1">收缩压（mmHg）</option><option value="2">BMI</option><option value="5">模型风险分（%）</option><option value="4">胆固醇等级</option></select></label>
@@ -379,7 +394,7 @@ try {
 </div>
 
 <div class="chart-box explorer-chart" id="chart-explorer"></div>
-<p class="chart-footnote">提示：探索图使用当前筛选范围的抽样记录；切换维度不会修改数据库。点击散点可按患病状态联动筛选大屏。</p>
+<p class="chart-footnote">提示：本卡片可独立切换全量或自定抽样。切换维度不会重新抽样，点击散点联动筛选。</p>
 </section>
 <div class="card chart-card wide" id="distribution" data-chart="distribution">
 <div class="chart-header">
@@ -437,12 +452,12 @@ try {
 </footer>
 </main>
 <script src="js/common.js?v=3.8.0-light.1"></script>
-<script src="js/cohort.js?v=3.8.0-risk-bins.1"></script>
+<script src="js/cohort.js?v=3.8.0-independent-points.1"></script>
 <script src="js/visuals.js?v=3.8.0-fullscreen.1"></script><script src="js/motion.js?v=3.8.0-fullscreen.3"></script>
 <script src="js/distribution.js?v=3.8.0-fullscreen.2"></script>
 <script src="js/risk-video.js?v=3.8.0-light.1"></script>
 <script src="js/risk-bars.js?v=3.8.0-light.1"></script>
-<script src="js/dashboard.js?v=3.8.0-light.1"></script>
+<script src="js/dashboard.js?v=3.8.0-independent-points.1"></script>
 <script src="js/chart-fullscreen.js?v=3.8.0-fullscreen.1"></script>
 </body>
 </html>

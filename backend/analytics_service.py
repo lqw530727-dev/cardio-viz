@@ -85,6 +85,7 @@ def _query_filtered_df(
                cholesterol, gluc, smoke, alco, active, cardio, risk_score
         FROM patients
         {where_sql}
+        ORDER BY id
     """
 
     conn = sqlite3.connect(DB_PATH)
@@ -206,6 +207,43 @@ def get_gapminder_only(
     return build_gapminder_data(df)
 
 
+# Shared with the browser fallback: proportional quotas by disease × cholesterol,
+# then a fixed-seed partial Fisher–Yates shuffle within each non-empty stratum.
+def _sampling_uint32(seed=42):
+    mask = 0xFFFFFFFF
+    state = seed & mask
+    while True:
+        state = (state + 0x6D2B79F5) & mask
+        t = ((state ^ (state >> 15)) * (state | 1)) & mask
+        t = (t ^ ((t + ((t ^ (t >> 7)) * (t | 61) & mask)) & mask)) & mask
+        yield (t ^ (t >> 14)) & mask
+
+
+def _stratified_sample(df, size):
+    if size >= len(df):
+        return df
+    groups = [group.index.tolist() for _, group in df.groupby(["cardio", "cholesterol"], sort=True)]
+    minimum = int(size >= len(groups))
+    remaining = size - minimum * len(groups)
+    capacity = [len(group) - minimum for group in groups]
+    denom = sum(capacity)
+    quotas = [minimum + remaining * cap // denom for cap in capacity]
+    remainders = [remaining * cap % denom for cap in capacity]
+    missing = size - sum(quotas)
+    for i in sorted(range(len(groups)), key=lambda i: (-remainders[i], i)):
+        if missing and quotas[i] < len(groups[i]):
+            quotas[i] += 1
+            missing -= 1
+    rng = _sampling_uint32()
+    indices = []
+    for group, quota in zip(groups, quotas):
+        for i in range(quota):
+            j = i + (next(rng) * (len(group) - i) >> 32)
+            group[i], group[j] = group[j], group[i]
+        indices.extend(group[:quota])
+    return df.loc[indices]
+
+
 def build_dashboard_data(
     gender: Optional[int] = None,
     age_group: Optional[str] = None,
@@ -223,6 +261,11 @@ def build_dashboard_data(
     max_age_exclusive: Optional[float] = None,
     min_risk_score: Optional[float] = None,
     max_risk_score: Optional[float] = None,
+    point_mode: str = "sample",
+    bubble_mode: Optional[str] = None,
+    bubble_sample_size: Optional[int] = None,
+    explorer_mode: Optional[str] = None,
+    explorer_sample_size: Optional[int] = None,
 ) -> dict:
     df = _query_filtered_df(
         gender, age_group, bp_level, cholesterol, smoke, cardio, systolic_bin,
@@ -230,6 +273,26 @@ def build_dashboard_data(
         min_age, max_age_exclusive, min_risk_score, max_risk_score,
     )
     total = int(len(df))
+    # Full filtered population for aggregate statistics; only point-level rendering is capped.
+    def sampling_for(mode, limit):
+        mode = mode or point_mode
+        limit = max(1, limit if limit is not None else sample_size)
+        count = total if mode == "full" else min(total, limit)
+        return {
+            "population_count": total, "display_count": count,
+            "mode": mode, "limit": limit if mode == "sample" else None,
+            "method": "stratified_without_replacement" if total > count else "all",
+            "strata": ["cardio", "cholesterol"] if total > count else [],
+            "seed": 42 if total > count else None,
+        }
+
+    point_sampling = {
+        "bubble": sampling_for(bubble_mode, bubble_sample_size),
+        "scatter_3d": sampling_for(explorer_mode, explorer_sample_size),
+    }
+    # Legacy metadata describes the explorer array; default calls still use
+    # identical settings. New clients consume the explicit per-array metadata.
+    sampling = point_sampling["scatter_3d"]
     if total == 0:
         return {
             "overview": {
@@ -237,6 +300,8 @@ def build_dashboard_data(
                 "avg_age": 0.0, "avg_bmi": 0.0, "avg_ap_hi": 0.0,
                 "high_risk_count": 0, "high_risk_rate": 0.0,
             },
+            "sampling": sampling,
+            "point_sampling": point_sampling,
             "scatter_3d": [],
             "parallel": [],
             "bubble": [],
@@ -259,18 +324,27 @@ def build_dashboard_data(
         "high_risk_rate": round(high_risk_count / total * 100, 2),
     }
 
-    sample_n = min(total, max(100, sample_size))
-    sample_df = df.sample(n=sample_n, random_state=42) if total > sample_n else df
+    # Compute a single filtered population and reuse the exact selected sample
+    # when the independently requested point counts are equal.
+    selected = {}
+    def display_rows(key):
+        size = point_sampling[key]["display_count"]
+        if size not in selected:
+            selected[size] = _stratified_sample(df, size) if size < total else df
+        return selected[size]
+
+    explorer_df = display_rows("scatter_3d")
+    bubble_df = display_rows("bubble")
 
     scatter_3d = [
         [
             float(r.age_years), int(r.ap_hi), float(r.bmi),
             int(r.cardio), int(r.cholesterol), float(r.risk_score), int(r.id)
         ]
-        for r in sample_df.itertuples(index=False)
+        for r in explorer_df.itertuples(index=False)
     ]
 
-    parallel_df = sample_df.head(min(len(sample_df), 600))
+    parallel_df = explorer_df.head(min(len(explorer_df), 600))
     parallel = [
         [
             float(r.age_years), float(r.bmi), int(r.ap_hi), int(r.ap_lo),
@@ -284,7 +358,7 @@ def build_dashboard_data(
             int(r.ap_hi), int(r.ap_lo), float(r.bmi),
             int(r.cardio), int(r.cholesterol), float(r.age_years), int(r.id)
         ]
-        for r in sample_df.itertuples(index=False)
+        for r in bubble_df.itertuples(index=False)
     ]
 
     radar_cols = ["age_years", "bmi", "ap_hi", "ap_lo", "cholesterol", "gluc"]
@@ -362,6 +436,8 @@ def build_dashboard_data(
 
     return {
         "overview": overview,
+        "sampling": sampling,
+        "point_sampling": point_sampling,
         "scatter_3d": scatter_3d,
         "parallel": parallel,
         "bubble": bubble,

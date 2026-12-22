@@ -1007,6 +1007,35 @@ body:has(.chart-fullscreen-dialog[open]) {
 }
 
 .cv-design .chart-meta-unit { display: inline-block; white-space: nowrap; margin-inline-end: .5em; }
+.cv-design .chart-sampling {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 10px;
+  align-items: baseline;
+  color: var(--note-ink);
+  font-size: var(--note-size);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cv-design #bubble-count { margin: 0 0 4px; }
+.cv-design .chart-point-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px;
+  min-width: 0; margin: 4px 0 6px; padding: 4px 0;
+  color: var(--note-ink); font-size: var(--note-size);
+}
+.cv-design .chart-point-controls label { white-space: nowrap; }
+.cv-design .chart-point-controls :is(select,input) { width: auto; min-width: 0; height: 30px; padding: 3px 8px; font-size: inherit; }
+.cv-design .chart-point-controls input { width: 80px; max-width: 100%; font-variant-numeric: tabular-nums; }
+.cv-design .chart-point-controls input:disabled { opacity: .45; cursor: not-allowed; }
+.cv-design .chart-point-controls .btn { white-space: nowrap; min-height: 30px; padding: 3px 9px; }
+.cv-design .chart-sampling .point-rendering-note { font-weight: 700; color: var(--note-ink); }
+.cv-design .chart-sampling .point-rendering-note[hidden] { display: none; }
+.cv-design .chart-fullscreen-panel .chart-point-controls :is(select,input,.btn) { min-height: 38px; }
+.cv-design .chart-fullscreen-panel .chart-point-controls input { width: 110px; }
+.cv-design .chart-sampling .sample-counts { font-weight: 700; }
+.cv-design .chart-sampling .sample-method { font-weight: 500; }
+.cv-design .chart-sampling .sample-method[hidden] { display: none; }
 .cv-design #density-definition { font-size: var(--note-size); }
 
 
