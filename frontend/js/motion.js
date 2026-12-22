@@ -123,7 +123,10 @@ class Motion extends Plot {
     const {g,w,h,age,real}=this,small=w<680;
     const colors=isDark()?["#19d4e6","#f4c75b","#ff893d","#fa526f"]:["#007e99","#aa8000","#df550c","#ce174a"];
     const [x1,x2,y1,y2]=this.bounds;
-    const top=small?80:60,bottom=h-57,left=small?44:68,right=w-(small?22:46);
+    const fontSize=dashboardLabelSize(this.el);
+    const twoLegendRows=small || (this.fullscreen && w<fontSize*43);
+    const top=twoLegendRows?80:60,bottom=h-(this.fullscreen?76:62),left=Math.max(small?48:68,fontSize*3),right=w-(small?22:46);
+    const tickOffset=this.fullscreen?fontSize+6:18;
     const pos=b=>({x:left+(b.x-x1)/(x2-x1)*(right-left),y:bottom-(b.y-y1)/(y2-y1)*(bottom-top)});
     this.controls();
     if(!this.years.length){
@@ -137,16 +140,16 @@ class Motion extends Plot {
     for(let i=0;i<=nx;i++){
       const x=left+i/nx*(right-left);
       this.line({x,y:top},{x,y:bottom});
-      this.text(+(x1+i/nx*(x2-x1)).toFixed(1),x,bottom+16);
+      this.text(+(x1+i/nx*(x2-x1)).toFixed(1),x,bottom+tickOffset,fontSize);
     }
     for(let i=0;i<=6;i++){
       const y=bottom-i/6*(bottom-top);
       this.line({x:left,y},{x:right,y});
-      this.text(+(y1+i/6*(y2-y1)).toFixed(1),left-8,y,11,ink(),"right");
+      this.text(+(y1+i/6*(y2-y1)).toFixed(1),left-8,y,fontSize,ink(),"right");
     }
-    this.text("平均 BMI",left,top-15,11,ink(),"left");
-    this.text("平均收缩压 (mmHg)",w/2,h-12,12);
-    this.text(this.sourceLabel,right,top-15,11,ink(),"right");
+    this.text("平均 BMI",left,top-16,fontSize,ink(),"left");
+    this.text("平均收缩压 (mmHg)",w/2,h-13,fontSize);
+    this.text(this.sourceLabel,right,top-16,fontSize,ink(),"right");
     const j=this.index,frac=this.frac;
     if(this.lastLabel!==yr){
       this.lastLabel=yr;
@@ -161,14 +164,19 @@ class Motion extends Plot {
     const yearTicks=[];
     this.bins.forEach((group,i)=>{
       const color=colors[i],b=group[j],next=group[j+1];
-      const lx=small?w*(i%2+.5)/2-57:w/2-265+i*146,ly=small?12+22*Math.floor(i/2):18;
-      this.dot({x:lx,y:ly},4.5,color);this.text(this.names[i],lx+11,ly,small?10:12,ink(),"left",600);
+      const gap=fontSize*11;
+      const columns=twoLegendRows?2:4;
+      const lx=this.fullscreen ? 8+w*(i%columns)/columns :
+        small ? w*(i%2+.5)/2-60 : w/2-1.85*gap+i*gap;
+      const ly=twoLegendRows ? 14+24*Math.floor(i/2) : 18;
+      this.dot({x:lx,y:ly},4.5,color);
+      this.text(this.names[i],lx+11,ly,small&&!this.fullscreen?12:fontSize,ink(),"left",600);
       if(this.trail)for(let k=0;k<j;k++){
         if(!group[k].n||!group[k+1].n)continue;
         if(this.years[k+1]!==this.years[k]+1)continue;
         const p=pos(group[k]),q=pos(group[k+1]);
-        g.globalAlpha=.39+.55*(k+1)/Math.max(1,j);
-        this.line(p,q,color,real?2.85:4);
+        g.globalAlpha=.58+.40*(k+1)/Math.max(1,j);
+        this.line(p,q,color,this.fullscreen?5.6:4.6);
         const key=this.years[k]%5===0||!group[k-1]?.n;
         this.dot(p,key?4.1:1.8,color,key?panelColor():null,1);g.globalAlpha=1;
         if(!real&&!small&&i===3&&k%5===0&&k<j-2)yearTicks.push({t:30+k,x:p.x,y:p.y-13});
@@ -176,11 +184,11 @@ class Motion extends Plot {
       if(!b.n)return;
       const move=next?.n?{x:b.x+(next.x-b.x)*frac,y:b.y+(next.y-b.y)*frac}:b;
       const p=pos(move),r=Math.max(4,Math.sqrt(b.n/this.maxN)*Math.min(w*.033,37));
-      if(this.trail)this.line(pos(b),p,color,3);
+      if(this.trail)this.line(pos(b),p,color,this.fullscreen?5.6:4.6);
       this.points.push({...p,r,i,color,info:`${this.names[i]} · ${yr} 岁\n平均收缩压   ${b.x.toFixed(1)} mmHg\n平均 BMI   ${b.y.toFixed(2)}\n样本   ${b.n.toLocaleString()} 人\n患病率   ${b.rate.toFixed(1)}%\n${this.sourceLabel}`});
     });
     for(const tick of yearTicks){
-      if(this.points.every(p=>Math.hypot(tick.x-p.x,tick.y-p.y)>p.r+14))this.text(tick.t,tick.x,tick.y,10);
+      if(this.points.every(p=>Math.hypot(tick.x-p.x,tick.y-p.y)>p.r+14))this.text(tick.t,tick.x,tick.y,this.fullscreen?fontSize-4:10);
     }
     if(!this.points.length)this.text(yr+" 岁暂无匹配样本",w/2,h*.69,14);
     for(const p of this.points.sort((a,b)=>b.r-a.r)){
@@ -190,9 +198,10 @@ class Motion extends Plot {
       g.shadowBlur=14;g.shadowColor=color+"88";this.dot(p,r,grad,color,2.3);g.shadowBlur=0;this.dot(p,1.8,"#fff");
       if(!small&&!real){
         const side=x+r+120<right?1:-1;
-        if(i===2)this.text(this.names[i],x-6,y-r-16,13,ink(),"right",700);
-        else if(i===1)this.text(this.names[i],x+4,y+r+16,13,ink(),"left",700);
-        else this.text(this.names[i],x+side*(r+9),y+(i===0?8:0),13,ink(),side>0?"left":"right",700);
+        const labelSize=this.fullscreen?fontSize-2:13;
+        if(i===2)this.text(this.names[i],x-6,y-r-16,labelSize,ink(),"right",700);
+        else if(i===1)this.text(this.names[i],x+4,y+r+16,labelSize,ink(),"left",700);
+        else this.text(this.names[i],x+side*(r+9),y+(i===0?8:0),labelSize,ink(),side>0?"left":"right",700);
       }
     }
   }

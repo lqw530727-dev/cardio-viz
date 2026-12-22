@@ -150,7 +150,7 @@ function renderTable(items) {
         </span>
       </td>
       <td><span class="badge ${riskBadgeClass(r.risk_score)}">${r.risk_score}%</span></td>
-      <td style="color:#64748b; font-size:12px;">${r.updated_at}</td>
+      <td class="record-updated">${r.updated_at}</td>
       <td>
         <button class="btn btn-sm btn-outline" onclick="openEditModal(${r.id})">编辑</button>
         <button class="btn btn-sm btn-danger" onclick="deleteOne(${r.id})">删除</button>

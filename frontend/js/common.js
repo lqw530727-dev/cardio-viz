@@ -152,8 +152,12 @@ function riskBadgeClass(score) {
 const $ = id=>document.getElementById(id);
 const isDark = ()=>document.documentElement.dataset.theme==="dark";
 const ink = ()=>isDark()?"#c5d7e9":"#40556c";
-const gridColor = ()=> isDark()?"rgba(138,177,209,.18)":"rgba(85,117,147,.17)";
+const gridColor = ()=> isDark()?"rgba(138,177,209,.18)":"rgba(66,103,138,.34)";
 const panelColor = ()=>isDark()?"#112036":"#ffffff";
+function plotLabelSize(width, compact = 12) {
+  if (width < 390) return compact;
+  return width >= 530 && window.innerWidth >= 1721 ? 16 : 14;
+}
 function downloadBlob(blob,name) {
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob); a.download=name; a.click();

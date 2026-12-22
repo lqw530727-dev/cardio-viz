@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import case, desc, func
 from sqlalchemy.orm import Session
 
-from analytics_service import build_dashboard_data, get_gapminder_only
+from analytics_service import build_dashboard_data, build_risk_bins, get_gapminder_only
 from database import Base, Patient, engine, get_db
 from ml_service import compute_derived_fields, predictor
 from paths import FRONTEND_DIR
@@ -368,7 +368,20 @@ def get_dashboard(
     smoke: Optional[int] = Query(None, ge=0, le=1),
     cardio: Optional[int] = Query(None, ge=0, le=1),
     sample_size: int = Query(1200, ge=100, le=5000),
+    systolic_bin: Optional[int] = Query(None, ge=0, le=4),
+    min_bmi: Optional[float] = Query(None, ge=0, allow_inf_nan=False),
+    max_bmi: Optional[float] = Query(None, gt=0, allow_inf_nan=False),
+    min_pulse_pressure: Optional[float] = Query(None, ge=0, allow_inf_nan=False),
+    max_pulse_pressure: Optional[float] = Query(None, gt=0, allow_inf_nan=False),
+    min_age: Optional[float] = Query(None, ge=0, allow_inf_nan=False),
+    max_age_exclusive: Optional[float] = Query(None, gt=0, allow_inf_nan=False),
+    min_risk_score: Optional[float] = Query(None, ge=0, le=100),
+    max_risk_score: Optional[float] = Query(None, gt=0, le=100),
 ):
+    bounds = ((min_bmi, max_bmi), (min_pulse_pressure, max_pulse_pressure),
+              (min_age, max_age_exclusive), (min_risk_score, max_risk_score))
+    if any(lower is not None and upper is not None and lower >= upper for lower, upper in bounds):
+        raise HTTPException(status_code=422, detail="区间上限须大于下限")
     data = build_dashboard_data(
         gender=gender,
         age_group=age_group,
@@ -377,9 +390,31 @@ def get_dashboard(
         smoke=smoke,
         cardio=cardio,
         sample_size=sample_size,
+        systolic_bin=systolic_bin,
+        min_bmi=min_bmi,
+        max_bmi=max_bmi,
+        min_pulse_pressure=min_pulse_pressure,
+        max_pulse_pressure=max_pulse_pressure,
+        min_age=min_age,
+        max_age_exclusive=max_age_exclusive,
+        min_risk_score=min_risk_score,
+        max_risk_score=max_risk_score,
     )
     data["data_version"] = ws_manager.data_version
     return data
+
+
+@app.get("/api/analytics/risk-bins", tags=["多维可视化分析"])
+def get_risk_bins(
+    gender: Optional[int] = Query(None, ge=1, le=2),
+    age_group: Optional[str] = None,
+    bp_level: Optional[str] = None,
+    smoke: Optional[int] = Query(None, ge=0, le=1),
+    cardio: Optional[int] = Query(None, ge=0, le=1),
+    systolic_bin: Optional[int] = Query(None, ge=0, le=4),
+):
+    return build_risk_bins(gender=gender, age_group=age_group, bp_level=bp_level,
+                           smoke=smoke, cardio=cardio, systolic_bin=systolic_bin)
 
 
 @app.get("/api/analytics/gapminder", tags=["多维可视化分析"])

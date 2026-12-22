@@ -14,11 +14,13 @@ try {
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="#0b1220" name="theme-color"/>
 <title>心血管疾病风险预测与可视化系统 - 数据分析大屏</title>
-<link href="css/style.css?v=3.8.0" rel="stylesheet"/>
+<link href="css/style.css?v=3.8.0-risk-bins.5" rel="stylesheet"/>
 <script src="js/echarts.min.js"></script>
+<script src="js/echarts-gl.min.js"></script>
 
+<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-light.1"/>
 </head>
-<body class="dashboard-page">
+<body class="dashboard-page cv-design">
 <section aria-labelledby="welcome-title" class="welcome-cover" id="welcome-cover">
 <div class="welcome-orbit orbit-one"></div><div class="welcome-orbit orbit-two"></div><div class="welcome-grid"></div>
 <div aria-hidden="true" class="welcome-particles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -97,7 +99,7 @@ try {
 </select>
 </div>
 <div class="filter-item">
-<label for="f-bp-level">血压分级</label>
+<label for="f-bp-level">综合血压分级</label>
 <select id="f-bp-level">
 <option value="">全部</option>
 <option value="正常">正常</option>
@@ -105,6 +107,17 @@ try {
 <option value="1级高血压">1级高血压</option>
 <option value="2级高血压">2级高血压</option>
 <option value="3级高血压">3级高血压</option>
+</select>
+</div>
+<div class="filter-item">
+<label for="f-systolic-bin">收缩压区间</label>
+<select id="f-systolic-bin">
+<option value="">全部</option>
+<option value="0">&lt;120 mmHg</option>
+<option value="1">120–139 mmHg</option>
+<option value="2">140–159 mmHg</option>
+<option value="3">160–179 mmHg</option>
+<option value="4">≥180 mmHg</option>
 </select>
 </div>
 <div class="filter-item">
@@ -188,61 +201,120 @@ try {
 <div class="section-heading chart-index">
 <h2>多维数据可视化</h2>
 <nav class="jump" aria-label="图表快速导航">
-<a href="#terrain"><span>01</span>风险分箱</a>
+<a href="#terrain"><span>01</span>脉压差与风险</a>
 <a href="#matrix"><span>02</span>热力矩阵</a>
-<a href="#explore"><span>03</span>自定义探索</a>
-<a href="#distribution"><span>04</span>分布对比</a>
-<a href="#bubble"><span>05</span>体型气泡</a>
-<a href="#radar"><span>06</span>人群画像</a>
-<a href="#flow"><span>07</span>生活流向</a>
-<a href="#motion"><span>08</span>动态气泡</a>
+<a href="#bubble"><span>03</span>体型气泡</a>
+<a href="#radar"><span>04</span>人群画像</a>
+<a href="#explore"><span>05</span>自定义探索</a>
+<a href="#distribution"><span>06</span>分布对比</a>
+<a href="#motion"><span>07</span>动态气泡</a>
+<a href="#flow"><span>08</span>生活流向</a>
 </nav></div>
 <div class="chart-grid">
 <section class="card chart-card" id="terrain" data-chart="terrain" aria-labelledby="bars-title">
   <div class="chart-header">
     <div class="chart-heading-copy"><span class="chart-number">01</span>
-      <div><h2 class="chart-title" id="bars-title">3D 生理风险聚合柱状图</h2>
-        <div class="chart-meta"><span class="axis-badge">四维</span><span>X 年龄段</span><span>Y 收缩压分级</span><span>Z 血糖偏高占比</span><span>颜色 平均模型风险分</span></div>
+      <div><h2 class="chart-title" id="bars-title">脉压差 × BMI 风险分布</h2>
       </div>
     </div>
     <div class="chart-actions">
-      <button class="btn btn-sm btn-outline" id="bars-expand" aria-haspopup="dialog" title="放大查看 3D 聚合柱状图">放大</button>
-      <button class="btn btn-sm btn-outline" id="land-spin" aria-pressed="true">暂停旋转</button>
-      <button class="btn btn-sm btn-outline" id="bars-png" disabled>导出 PNG</button>
+      <button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
+      <button class="btn btn-sm btn-outline" id="land-spin" aria-pressed="false" disabled>开启旋转</button>
+      <button class="btn btn-sm btn-outline" id="bars-video" type="button" disabled>导出旋转视频</button>
     </div>
   </div>
-  <div class="chart-box" id="chart-terrain">
-    <div id="bar-plot" role="img" aria-label="年龄与收缩压分箱柱状图，拖动旋转，滚轮缩放，双击复位"></div>
+  <div class="chart-meta chart-description"><span class="chart-meta-unit">X 脉压差 (mmHg)</span> <span class="chart-meta-unit">Y BMI</span> <span class="chart-meta-unit">Z 平均模型评分</span> <span class="chart-meta-unit">色 样本患病率</span></div>
+  <div class="chart-box risk-bin-stage" id="chart-terrain">
+    <svg class="terrain-optical-frame" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <path id="terrain-shell" d="M389 36 C204 -8 23 102 24 310 C23 518 203 628 389 584 C247 573 181 469 181 309 C181 150 247 47 389 36Z"/>
+        <path id="terrain-shell-rim" d="M334 29 C182 4 24 113 24 310 C24 507 182 616 334 591"/>
+        <path id="terrain-shell-refraction" d="M305 51 C160 44 46 153 46 309 C46 465 158 574 305 569"/>
+        <linearGradient id="terrain-shell-glass" gradientUnits="userSpaceOnUse" x1="24" y1="310" x2="321" y2="310">
+          <stop stop-color="#1ba8ff" stop-opacity=".79"/>
+          <stop offset=".15" stop-color="#127ece" stop-opacity=".68"/>
+          <stop offset=".35" stop-color="#0b55a0" stop-opacity=".39"/>
+          <stop offset=".68" stop-color="#0c377e" stop-opacity=".10"/>
+          <stop offset="1" stop-color="#061f44" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="terrain-shell-falloff" gradientUnits="userSpaceOnUse" x1="0" y1="13" x2="0" y2="607">
+          <stop stop-color="black"/>
+          <stop offset=".16" stop-color="#7a7a7a"/>
+          <stop offset=".43" stop-color="white"/>
+          <stop offset=".62" stop-color="#e2e2e2"/>
+          <stop offset=".84" stop-color="#6c6c6c"/>
+          <stop offset="1" stop-color="black"/>
+        </linearGradient>
+        <mask id="terrain-shell-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="620">
+          <rect width="1000" height="620" fill="url(#terrain-shell-falloff)"/>
+        </mask>
+        <linearGradient id="terrain-shell-lens" gradientUnits="userSpaceOnUse" x1="0" y1="74" x2="0" y2="546">
+          <stop stop-color="#1b81ef" stop-opacity="0"/>
+          <stop offset=".27" stop-color="#168cff" stop-opacity=".32"/>
+          <stop offset=".46" stop-color="#38dfff" stop-opacity=".89"/>
+          <stop offset=".51" stop-color="#d7f9ff"/>
+          <stop offset=".62" stop-color="#43c3ff" stop-opacity=".61"/>
+          <stop offset="1" stop-color="#0a76d8" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="terrain-shell-bloom" filterUnits="userSpaceOnUse" x="-23" y="0" width="465" height="620">
+          <feGaussianBlur stdDeviation="10"/>
+        </filter>
+        <filter id="terrain-shell-lens-blur" filterUnits="userSpaceOnUse" x="-10" y="15" width="445" height="590">
+          <feGaussianBlur stdDeviation="2.4"/>
+        </filter>
+        <radialGradient id="terrain-shell-floor">
+          <stop stop-color="#1976b6" stop-opacity=".15"/>
+          <stop offset=".52" stop-color="#104c8e" stop-opacity=".062"/>
+          <stop offset="1" stop-color="#061b3d" stop-opacity="0"/>
+        </radialGradient>
+        <g id="terrain-shell-wing" mask="url(#terrain-shell-mask)">
+          <use href="#terrain-shell-rim" fill="none" stroke="url(#terrain-shell-lens)" stroke-width="15" filter="url(#terrain-shell-bloom)" opacity=".73"/>
+          <use href="#terrain-shell" fill="url(#terrain-shell-glass)"/>
+          <use href="#terrain-shell-refraction" fill="none" stroke="url(#terrain-shell-lens)" stroke-width="4.5" filter="url(#terrain-shell-lens-blur)" opacity=".25"/>
+          <use href="#terrain-shell-rim" fill="none" stroke="url(#terrain-shell-lens)" stroke-width="6" filter="url(#terrain-shell-lens-blur)" opacity=".87"/>
+          <use href="#terrain-shell-rim" fill="none" stroke="url(#terrain-shell-lens)" stroke-width="1.7" opacity=".76"/>
+        </g>
+      </defs>
+      <ellipse cx="500" cy="521" rx="447" ry="98" fill="url(#terrain-shell-floor)"/>
+      <use href="#terrain-shell-wing"/>
+      <use href="#terrain-shell-wing" transform="translate(1000 0) scale(-1 1)"/>
+    </svg>
+    <div id="bar-plot" role="img" aria-label="脉压差与 BMI 风险分箱，柱高表示平均模型评分，柱色表示样本患病率"></div>
     <canvas id="bar-rims" aria-hidden="true"></canvas>
-    <canvas id="bar-key" aria-hidden="true"></canvas>
-    <div id="bar-empty" class="chart-meta">正在汇总分组数据…</div>
+    <div id="bar-empty">正在汇总三档胆固醇样本…</div>
   </div>
-  <div class="player overall" id="layer-player">
-    <select id="layer-by" aria-label="01 图样本筛选" title="选择本图要比较的样本范围">
-      <option value="all">全部样本</option>
-      <option value="cholesterol">按胆固醇</option>
-      <option value="bmi">按 BMI</option>
-    </select>
-    <div id="glucose-definition"><b>血糖偏高占比</b> =（偏高人数 + 很高人数）÷ 组内有效样本数</div>
-    <button class="btn btn-sm" id="chol-play" aria-pressed="false" disabled hidden>▷ 播放</button>
-    <div class="scale" id="layer-scale" hidden><input type="range" id="chol-range" min="1" max="3" step="1" value="1" aria-label="胆固醇等级" disabled></div>
-    <div id="layer-options" role="group" aria-label="切换图内样本范围" hidden></div>
+  <div class="risk-scale"><span>样本患病率</span><span>0%</span><span id="risk-palette"></span><span>100%</span></div>
+  <div class="player overall risk-controls" id="layer-player">
+    <div class="risk-levels" role="group" aria-label="胆固醇等级">
+      <span>胆固醇</span>
+      <button class="btn btn-sm" type="button" data-risk-level="1" aria-pressed="true">正常</button>
+      <button class="btn btn-sm" type="button" data-risk-level="2" aria-pressed="false">偏高</button>
+      <button class="btn btn-sm" type="button" data-risk-level="3" aria-pressed="false">很高</button>
+    </div>
+    <button class="btn btn-sm btn-outline risk-anchor-button" id="risk-anchor" type="button" aria-pressed="false" disabled>定位典型对照格</button>
+    <button class="btn btn-sm btn-outline" id="clear-density-region" type="button" hidden>清除圈选</button>
   </div>
-  <div class="chart-footnote" id="terrain-info"></div>
+  <div id="risk-compare" class="risk-compare" hidden aria-live="polite">
+    <div class="risk-compare-title"><b>典型对照格</b><span>脉压差 35–&lt;45 mmHg × BMI 25.5–&lt;28</span></div>
+    <div id="risk-compare-levels" class="risk-compare-levels"></div>
+  </div>
+  <div class="chart-footnote" id="terrain-info" aria-live="polite"></div>
 </section>
-<div class="card chart-card" id="matrix" data-chart="heatmap">
+<div class="card chart-card chart-wing-left" id="matrix" data-chart="heatmap">
+<div class="wing-content wing-content-left">
 <div class="chart-header">
 <div class="chart-heading-copy">
 <span class="chart-number">02</span>
 <div>
-<div class="chart-title">年龄段 × 血压分级患病率热力矩阵</div>
-<div class="chart-meta">X 年龄段　Y 综合血压分级　颜色 患病率</div>
+<div class="chart-title">年龄段 × <span class="chart-title-word">血压分级</span><wbr/><span class="chart-title-word">患病率热力矩阵</span></div>
 </div>
 </div>
 <div class="chart-actions">
+<button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
 <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.heatmap, '患病率热力矩阵')">导出 PNG</button>
 </div>
 </div>
+<div class="chart-meta chart-description">X 年龄段　Y 综合血压分级　颜色 患病率</div>
 <div class="chart-box" id="chart-heatmap"></div>
 <div class="heatmap-static-legend" aria-label="患病率颜色范围">
   <span>低 <b id="heatmap-legend-min">0%</b></span>
@@ -251,11 +323,53 @@ try {
 </div>
 <div class="chart-footnote">蓝色至珊瑚红代表患病率升高，灰格无样本。悬停看人数和 BMI，点击筛选。</div>
 </div>
+</div>
+<div class="chart-wing-right">
+<div class="wing-content wing-content-right">
+<div class="card chart-card" id="bubble" data-chart="bubble">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">03</span>
+<div>
+<div class="chart-title">血压-体型多维气泡图</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.bubble, '血压体型多维气泡图')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-meta chart-description"><span class="chart-meta-unit">X 收缩压</span> <span class="chart-meta-unit">Y 舒张压</span> <span class="chart-meta-unit">大小 BMI</span> <span class="chart-meta-unit">色 患病状态</span> <span class="chart-meta-unit">形 胆固醇</span></div>
+<div class="chart-box" id="chart-bubble"></div>
+<div class="chart-footnote">胆固醇分级　● 正常　▲ 偏高　◆ 很高　·　点击气泡筛选患病状态</div>
+</div>
+<div class="card chart-card" id="radar" data-chart="radar">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">04</span>
+<div>
+<div class="chart-title">健康与患病人群画像雷达图</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.radar, '人群画像雷达图')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-meta chart-description">径向 六项指标均值　色 患病状态</div>
+<div class="chart-box" id="chart-radar"></div>
+</div>
+</div>
+</div>
 <section class="card chart-card wide" id="explore" data-chart="explorer" aria-labelledby="explorer-title">
 <div class="chart-header">
-<div class="chart-heading-copy"><span class="chart-number">03</span>
-<div><h2 class="chart-title" id="explorer-title">自定义多维数据探索</h2><div class="chart-meta" id="explore-count">等待数据加载</div></div></div>
-<button class="btn btn-outline btn-sm" onclick="exportChartPng(charts.explorer,'自定义探索')">导出 PNG</button></div>
+<div class="chart-heading-copy"><span class="chart-number">05</span>
+<div><h2 class="chart-title" id="explorer-title">自定义多维数据探索</h2></div></div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
+<button class="btn btn-outline btn-sm" onclick="exportChartPng(charts.explorer,'自定义探索')">导出 PNG</button>
+</div></div>
+<div class="chart-meta chart-description" id="explore-count">等待数据加载</div>
 <div class="explorer-controls">
 <label class="filter-item"><span>X 轴指标</span><select id="explore-x"><option value="0">年龄（岁）</option><option value="1">收缩压（mmHg）</option><option selected="" value="2">BMI</option><option value="5">模型风险分（%）</option><option value="4">胆固醇等级</option></select></label>
 <label class="filter-item"><span>Y 轴指标</span><select id="explore-y"><option value="0">年龄（岁）</option><option selected="" value="1">收缩压（mmHg）</option><option value="2">BMI</option><option value="5">模型风险分（%）</option><option value="4">胆固醇等级</option></select></label>
@@ -270,90 +384,66 @@ try {
 <div class="card chart-card wide" id="distribution" data-chart="distribution">
 <div class="chart-header">
   <div class="chart-heading-copy">
-    <span class="chart-number">04</span>
-    <div><div class="chart-title">多指标分布对比分析</div>
-    <div class="chart-meta">分裂小提琴图 · 4 项连续指标　｜　100% 堆叠条形图 · 3 项离散因子</div></div>
+    <span class="chart-number">06</span>
+    <div><div class="chart-title">多指标分布对比分析</div></div>
   </div>
   <div class="chart-actions">
     <div class="dist-legend"><span>未患病 <b id="dist-healthy">—</b></span><span>患心血管疾病 <b id="dist-disease">—</b></span></div>
+    <button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
     <button class="btn btn-sm btn-outline" id="distribution-scale" aria-pressed="false">完整范围</button>
     <button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.distribution,'多指标分布对比分析')">导出 PNG</button>
   </div>
 </div>
+<div class="chart-meta chart-description">分裂小提琴图 · 4 项连续指标　｜　100% 堆叠条形图 · 3 项离散因子</div>
 <div class="chart-box" id="chart-distribution"></div>
 <div class="chart-footnote">左青右红，宽度表示组内密度。白点为中位数，箱体为四分位区间，线段为第 5 至第 95 百分位。默认聚焦主要分布，统计包含全部筛选样本。悬停查看详情。</div>
 </div>
-<div class="card chart-card" id="bubble" data-chart="bubble">
-<div class="chart-header">
-<div class="chart-heading-copy">
-<span class="chart-number">05</span>
-<div>
-<div class="chart-title">血压-体型多维气泡图</div>
-<div class="chart-meta">X 收缩压　Y 舒张压　大小 BMI　色 患病状态　形 胆固醇</div>
-</div>
-</div>
-<div class="chart-actions">
-<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.bubble, '血压体型多维气泡图')">导出 PNG</button>
-</div>
-</div>
-<div class="chart-box" id="chart-bubble"></div>
-<div class="chart-footnote">胆固醇分级　● 正常　▲ 偏高　◆ 很高　·　点击气泡筛选患病状态</div>
-</div>
-<div class="card chart-card" id="radar" data-chart="radar">
-<div class="chart-header">
-<div class="chart-heading-copy">
-<span class="chart-number">06</span>
-<div>
-<div class="chart-title">健康与患病人群画像雷达图</div>
-<div class="chart-meta">径向 六项指标均值　色 患病状态</div>
-</div>
-</div>
-<div class="chart-actions">
-<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.radar, '人群画像雷达图')">导出 PNG</button>
-</div>
-</div>
-<div class="chart-box" id="chart-radar"></div>
-</div>
-<div class="card chart-card wide" id="flow" data-chart="sankey">
-<div class="chart-header">
-<div class="chart-heading-copy">
-<span class="chart-number">07</span>
-<div>
-<div class="chart-title">生活方式与患病流向桑基图</div>
-<div class="chart-meta">节点 性别 / 吸烟 / 胆固醇 / 运动 / 患病　流宽 人数</div>
-</div>
-</div>
-<div class="chart-actions">
-<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.sankey, '生活方式流向桑基图')">导出 PNG</button>
-</div>
-</div>
-<div class="chart-box" id="chart-sankey"></div>
-</div>
 <div class="card chart-card wide" id="motion" data-chart="motion">
-<div class="chart-header"><div class="chart-heading-copy"><span class="chart-number">08</span>
-<div><div class="chart-title">生活方式演进动态气泡图</div><div class="chart-meta">X 平均收缩压　Y 平均 BMI　气泡面积 样本人数　色 生活方式　动效 年龄</div></div></div>
+<div class="chart-header"><div class="chart-heading-copy"><span class="chart-number">07</span>
+<div><div class="chart-title">生活方式演进动态气泡图</div></div></div>
 <div class="chart-actions"><select id="motion-mode" aria-label="气泡数据来源"><option value="real">实测分组 · 当前筛选</option><option value="demo">演示轨迹 · 合成</option></select>
+<button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
 <button class="btn btn-sm btn-outline" id="trail">隐藏轨迹</button><button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.motion,'生活方式演进')">导出 PNG</button></div></div>
+<div class="chart-meta chart-description">X 平均收缩压　Y 平均 BMI　气泡面积 样本人数　色 生活方式　动效 年龄</div>
 <div class="chart-box" id="chart-motion"></div>
 <div class="player"><button class="btn" id="age-play" disabled>▷ 播放</button><div class="scale"><input type="range" id="age-range" min="0" max="0" step="1" value="0" disabled aria-label="演进年龄">
 <div id="age-ticks" aria-hidden="true"></div></div><b id="age-label">—</b></div>
 <div id="motion-groups" aria-live="off"></div>
 <div class="chart-footnote" id="motion-note"></div></div>
+<div class="card chart-card wide" id="flow" data-chart="sankey">
+<div class="chart-header">
+<div class="chart-heading-copy">
+<span class="chart-number">08</span>
+<div>
+<div class="chart-title">生活方式与患病流向桑基图</div>
+</div>
+</div>
+<div class="chart-actions">
+<button class="btn btn-sm btn-outline chart-fullscreen-toggle" type="button" aria-haspopup="dialog">全屏</button>
+<button class="btn btn-sm btn-outline" onclick="exportChartPng(charts.sankey, '生活方式流向桑基图')">导出 PNG</button>
+</div>
+</div>
+<div class="chart-meta chart-description">节点 性别 / 吸烟 / 胆固醇 / 运动 / 患病　流宽 人数</div>
+<div class="chart-box" id="chart-sankey"></div>
+</div>
 </div>
 </section>
+<dialog class="chart-fullscreen-dialog" id="chart-fullscreen-dialog">
+  <div class="chart-fullscreen-panel"></div>
+</dialog>
 <footer class="dashboard-footer">
 <span>心血管疾病风险预测与可视化系统</span>
 <span>数据分析仅用于课程项目展示与模型研究，不替代专业医疗诊断。</span>
 </footer>
 </main>
-<script src="js/common.js?v=3.6.0"></script>
-<script src="js/cohort.js?v=3.8.0"></script>
-<script src="js/visuals.js?v=3.6.0"></script><script src="js/motion.js?v=3.6.0"></script>
-<script src="js/distribution.js?v=3.6.0"></script>
-<script src="js/risk-bars.js?v=3.8.0"></script>
-<script src="js/dashboard.js?v=3.8.0"></script>
-<!-- Load GL after the 2D chart instances so their original export painters stay intact. -->
-<script src="js/echarts-gl.min.js?v=3.6.0"></script>
+<script src="js/common.js?v=3.8.0-light.1"></script>
+<script src="js/cohort.js?v=3.8.0-risk-bins.1"></script>
+<script src="js/visuals.js?v=3.8.0-fullscreen.1"></script><script src="js/motion.js?v=3.8.0-fullscreen.3"></script>
+<script src="js/distribution.js?v=3.8.0-fullscreen.2"></script>
+<script src="js/risk-video.js?v=3.8.0-light.1"></script>
+<script src="js/risk-bars.js?v=3.8.0-light.1"></script>
+<script src="js/dashboard.js?v=3.8.0-light.1"></script>
+<script src="js/chart-fullscreen.js?v=3.8.0-fullscreen.1"></script>
 </body>
 </html>
 

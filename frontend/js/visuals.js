@@ -1,3 +1,11 @@
+function dashboardLabelSize(element, compact = 12) {
+  const width = element.clientWidth;
+  if (!element.closest(".chart-fullscreen-panel")) return plotLabelSize(width, compact);
+  if (width < 520) return 16;
+  if (width < 960) return 20;
+  return width < 1500 ? 24 : 28;
+}
+
 // Canvas tools shared by the dashboard charts.
 class Plot {
   constructor(id) {
@@ -28,6 +36,7 @@ class Plot {
   }
   resize() {
     this.tip.hidden=true;
+    this.fullscreen = !!this.el.closest(".chart-fullscreen-panel");
     this.w=this.el.clientWidth; this.h=this.el.clientHeight;
     this.canvas.width=this.w*2; this.canvas.height=this.h*2; this.g.scale(2,2);
     this.draw?.();
@@ -55,7 +64,7 @@ class Plot {
     if(edge){g.lineWidth=width;g.strokeStyle=edge;g.stroke()}
   }
 }
-// Heatmap palette. The 3D bars use their own model score palette.
+// Shared 0–100 gradient for the heatmap and the risk surface.
 const RiskScale=(()=>{
   const stops=["#216596","#25bace","#65dfba","#f5bb76","#f26686"];
   const channels=stops.map(hex=>hex.match(/\w\w/g).map(v=>parseInt(v,16)));

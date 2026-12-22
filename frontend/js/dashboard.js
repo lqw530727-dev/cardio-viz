@@ -5,8 +5,10 @@ const charts = {
   heatmap: null,
   terrain:null, motion:null, sankey:null, explorer:null
 };
-let explorerRows=[],source=[],extra=[],streamTimer,activeParams=new URLSearchParams(),barPool=[],barLayers=[],barAxis;
-let ready=false,requestId=0,cholTimer,driftChart;
+let explorerRows=[],source=[],extra=[],streamTimer,activeParams=new URLSearchParams();
+let ready=false,requestId=0,driftChart;
+const chartRenderers = {bubble:renderBubble, radar:renderRadar, heatmap:renderHeatmap, sankey:renderSankey, explorer:renderExplorer};
+let renderedChartData;
 const SANKEY_NODE_COLORS = {
   女性: "#ec4899",
   男性: "#2563eb",
@@ -59,7 +61,13 @@ function initCharts() {
     showToast(`已按散点患病状态筛选：${cardio ? "患病" : "未患病"}人群`, "info");
     loadDashboard();
   };
-  charts.terrain=new RiskBars();
+  charts.terrain=new RiskBinChart(region=>{
+    if(loading)return;
+    riskSelection=region;
+    $("f-chol").value=String(region.level);
+    showToast("已圈选脉压差与 BMI 区间");
+    loadDashboard();
+  });
   charts.motion=new Motion();
   charts.bubble.on("click", linkDiseaseFilter);
   charts.explorer.on("click", (params) => {
@@ -70,16 +78,31 @@ function initCharts() {
     loadDashboard();
   });
 
-  for(const chart of Object.values(charts)){
+  for(const [name,chart] of Object.entries(charts)){
     const el=chart.el||chart.getDom();
     let w=el.clientWidth,h=el.clientHeight;
-    new ResizeObserver(()=>{
-      if(w===el.clientWidth&&h===el.clientHeight)return;
+    let fontSize=dashboardLabelSize(el);
+    let fullscreen=!!el.closest(".chart-fullscreen-panel");
+    const refreshLayout = () => {
+      const nextFullscreen=!!el.closest(".chart-fullscreen-panel");
+      const nextSize=dashboardLabelSize(el);
+      if(w===el.clientWidth&&h===el.clientHeight&&fullscreen===nextFullscreen&&fontSize===nextSize)return;
       w=el.clientWidth;h=el.clientHeight;
       if(!w||!h)return;
       chart.resize();
-      if(chart===charts.heatmap&&heatData&&!el.classList.contains("empty"))renderHeatmap(heatData);
-    }).observe(el);
+      if(renderedChartData&&chartRenderers[name]&&!el.classList.contains("empty")&&(name==="heatmap"||fontSize!==nextSize)){
+        const option=chart.getOption();
+        chartRenderers[name](renderedChartData[name]);
+        const viewState={};
+        if(option?.dataZoom?.length) viewState.dataZoom=option.dataZoom.map(({start,end})=>({start,end}));
+        if(option?.legend?.length) viewState.legend=option.legend.map(({selected})=>({selected}));
+        if(Object.keys(viewState).length) chart.setOption(viewState);
+      }
+      fontSize=nextSize;
+      fullscreen=nextFullscreen;
+    };
+    new ResizeObserver(refreshLayout).observe(el);
+    el.closest("[data-chart]").addEventListener("chartfullscreenchange",refreshLayout);
   }
 }
 
@@ -89,6 +112,7 @@ function getFilterQuery() {
     gender: "f-gender",
     age_group: "f-age-group",
     bp_level: "f-bp-level",
+    systolic_bin: "f-systolic-bin",
     cholesterol: "f-chol",
     smoke: "f-smoke",
     cardio: "f-cardio",
@@ -97,11 +121,18 @@ function getFilterQuery() {
     const val = document.getElementById(id).value;
     if (val !== "") params.set(key, val);
   });
+  if(riskSelection) {
+    const {pp,bmi}=riskSelection;
+    if(pp.min!==null)params.set("min_pulse_pressure",pp.min);
+    if(pp.max!==null)params.set("max_pulse_pressure",pp.max);
+    params.set("min_bmi",bmi.min);
+    params.set("max_bmi",bmi.max);
+  }
   params.set("sample_size", "1200");
   return params.toString();
 }
 
-let aggregates=null,loading=false,pdfBusy=false,rowsValid=false,refreshTimer;
+let aggregates=null,loading=false,pdfBusy=false,rowsValid=false,refreshTimer,riskSelection=null;
 function dashboardStatus(text=""){
   $("data-notice").textContent=text;
   $("data-notice").hidden=!text;
@@ -113,9 +144,10 @@ function syncTools(){
   $("stream").disabled=(!ready||!rowsValid||loading)&&!extra.length;
 }
 function loadDashboard(){
-  activeParams=new URLSearchParams(getFilterQuery());
-  stopChol();
-  if($("layer-by").value==="cholesterol")$("chol-range").value=activeParams.get("cholesterol")||1;
+  const params=new URLSearchParams(getFilterQuery());
+  const level=params.get("cholesterol");
+  if(level&&level!==activeParams.get("cholesterol"))charts.terrain.setLevel(Number(level));
+  activeParams=params;
   renderFilterSummary();
   refresh(false);
 }
@@ -124,8 +156,13 @@ async function refresh(force=true) {
   loading=true;syncTools();
   dashboardStatus("正在同步当前筛选范围的统计与图表…");
   try{
-    let [agg,detail]=await Promise.allSettled([
-      apiFetch("/api/analytics/dashboard?"+query),Cohort.load(force)
+    const riskContext = new URLSearchParams();
+    for (const key of ["gender","age_group","bp_level","systolic_bin","smoke","cardio"]) {
+      if(activeParams.has(key))riskContext.set(key,activeParams.get(key));
+    }
+    const [agg,detail,risk]=await Promise.allSettled([
+      apiFetch("/api/analytics/dashboard?"+query),Cohort.load(force),
+      apiFetch("/api/analytics/risk-bins?"+riskContext)
     ]);
     if(id!==requestId)return;
     if(detail.status==="rejected"&&agg.status==="rejected")throw agg.reason;
@@ -138,8 +175,9 @@ async function refresh(force=true) {
     source=rows||[];rowsValid=!!rows;
     aggregates=data||null;
     ready=true;
+    charts.terrain.update(risk.value);
     renderAll();
-    if(!rowsValid)dashboardStatus("明细未能与汇总同步，聚合柱状图、分布对比和报告已停用。请刷新数据。");
+    if(!rowsValid)dashboardStatus("明细未能与汇总同步，分布对比和报告已停用。请刷新数据。");
     else if(!data)dashboardStatus("汇总接口暂不可用，已用记录明细计算图表。请刷新后再导出。");
     else if(!data.gapminder)dashboardStatus("当前为旧版后台，动态气泡按单岁分组。使用 V2 后端可启用平滑轨迹和 PDF。");
     else dashboardStatus();
@@ -159,16 +197,12 @@ function renderAll(){
   const rows=Cohort.filter(all,activeParams);
   const data=extra.length||!aggregates?Cohort.analytics(rows):aggregates;
   renderKPIs(data.overview);
-  const params=new URLSearchParams(activeParams);
-  params.delete("cholesterol");
-  barPool=Cohort.filter(all,params);
-  prepareLayers();
   charts.motion.update(rows,data.gapminder,!!extra.length);
   explorerRows=data.scatter_3d;
   $("explore-count").textContent="当前抽样 "+explorerRows.length.toLocaleString()+" 条";
   charts.distribution.update(rows);
-  const views={bubble:renderBubble,radar:renderRadar,heatmap:renderHeatmap,sankey:renderSankey,explorer:renderExplorer};
-  for(const [name,render] of Object.entries(views)){
+  renderedChartData=data;
+  for(const [name,render] of Object.entries(chartRenderers)){
     const c=charts[name];
     c.getDom().classList.toggle("empty",name!=="heatmap"&&!data.overview.total_count);
     if(!data.overview.total_count&&name!=="heatmap")c.clear();
@@ -178,49 +212,6 @@ function renderAll(){
     }
   }
   if(extra.length)$("stream-info").textContent=`数据流演示 · 已加入 ${extra.length.toLocaleString()} 条高龄患病模拟样本，当前筛选命中 ${rows.filter(r=>r.id<0).length} 条。风险分沿用抽样源，停止即还原。`;
-}
-function prepareLayers(){
-  const by=$("layer-by").value,bmi=by==="bmi",all=by==="all";
-  const preset=activeParams.get("cholesterol");
-  const pool=by!=="cholesterol"&&preset?barPool.filter(r=>r.cholesterol===+preset):barPool;
-  barLayers=Cohort.riskLayers(pool,by);
-  const range=$("chol-range"),options=$("layer-options");
-  barAxis=RiskBars.glucoseAxis(barLayers);
-  $("layer-player").classList.toggle("overall",all);
-  $("glucose-definition").hidden=!all;
-  $("layer-options").hidden=$("chol-play").hidden=$("layer-scale").hidden=all;
-  range.max=barLayers.length;
-  range.disabled=$("chol-play").disabled=all||!rowsValid;
-  if(!rowsValid||all)stopChol();
-  if(all){
-    range.value=1;
-    options.dataset.by=by;
-    options.replaceChildren();
-    renderLayer();
-    return;
-  }
-  range.setAttribute("aria-label",bmi?"BMI 分级":"胆固醇等级");
-  if(options.dataset.by!==by){
-    options.dataset.by=by;
-    options.replaceChildren(...RiskBars.labels[by].map((name,i)=>{
-      const btn=document.createElement("button");
-      btn.textContent=name;btn.type="button";
-      if(bmi)btn.title=RiskBars.bmiRanges[i]+" kg/m²";
-      btn.onclick=()=>{stopChol();range.value=i+1;renderLayer()};
-      return btn;
-    }));
-  }
-  renderLayer();
-}
-function renderLayer(){
-  if(!barLayers.length)return;
-  const range=$("chol-range"),by=$("layer-by").value,i=+range.value-1;
-  range.setAttribute("aria-valuetext",RiskBars.labels[by][i]);
-  range.style.setProperty("--fill",i*100/Math.max(1,barLayers.length-1)+"%");
-  Array.from($("layer-options").children).forEach((btn,k)=>{
-    btn.setAttribute("aria-pressed",String(k===i));btn.disabled=!rowsValid;
-  });
-  charts.terrain.update(barLayers[i],by,i,rowsValid,barAxis);
 }
 function renderKPIs(ov){
   const n=ov.total_count;
@@ -290,13 +281,14 @@ function renderFilterSummary() {
     "f-gender": { "1": "女性", "2": "男性" },
     "f-age-group": {},
     "f-bp-level": {},
+    "f-systolic-bin": {},
     "f-chol": { "1": "胆固醇正常", "2": "胆固醇偏高", "3": "胆固醇远高于正常" },
     "f-smoke": { "0": "不吸烟", "1": "吸烟" },
     "f-cardio": { "0": "未患病", "1": "患心血管疾病" },
   };
-  const ids = ["f-gender", "f-age-group", "f-bp-level", "f-chol", "f-smoke", "f-cardio"];
+  const ids = ["f-gender", "f-age-group", "f-bp-level", "f-systolic-bin", "f-chol", "f-smoke", "f-cardio"];
   const names = {
-    "f-gender": "性别", "f-age-group": "年龄段", "f-bp-level": "血压",
+    "f-gender": "性别", "f-age-group": "年龄段", "f-bp-level": "综合血压", "f-systolic-bin": "收缩压",
     "f-chol": "胆固醇", "f-smoke": "吸烟史", "f-cardio": "患病状态",
   };
   const active = ids.map((id) => {
@@ -305,6 +297,11 @@ function renderFilterSummary() {
     const valueLabel = labels[id][el.value] || el.options[el.selectedIndex]?.text || el.value;
     return `${names[id]}：${valueLabel}`;
   }).filter(Boolean);
+  if(riskSelection){
+    const {pp,bmi}=riskSelection;
+    active.push(`脉压差：${pp.label} mmHg`,`BMI：${bmi.label}`);
+  }
+  $("clear-density-region").hidden=!riskSelection;
   const container = document.getElementById("filter-summary");
   container.hidden=!active.length;
   container.replaceChildren();
@@ -327,7 +324,22 @@ function renderFilterSummary() {
   });
 }
 
+// The light theme needs visible rails on a bright canvas; the palette of data stays unchanged.
+function lightZoomStyle() {
+  if (isDark()) return {};
+  return {
+    borderColor:"#829eb5", backgroundColor:"#eaf4fb", fillerColor:"rgba(37,135,185,.24)",
+    dataBackground:{lineStyle:{color:"#819fb6"},areaStyle:{color:"#c4dbe9"}},
+    selectedDataBackground:{lineStyle:{color:"#3685b1"},areaStyle:{color:"#a2cce3"}},
+    handleStyle:{color:"#ffffff",borderColor:"#397da6",borderWidth:1.5},
+    moveHandleStyle:{color:"#518eb4"}
+  };
+}
+function dashboardGridColor(darkColor) {
+  return isDark() ? darkColor : gridColor();
+}
 function renderBubble(rows) {
+  const fontSize=dashboardLabelSize(charts.bubble.getDom());
   const healthy = rows.filter((r) => r[3] === 0);
   const disease = rows.filter((r) => r[3] === 1);
   const cholText = { 1: "正常", 2: "偏高", 3: "远高于正常" };
@@ -341,6 +353,7 @@ function renderBubble(rows) {
 
   charts.bubble.setOption({
     tooltip: {
+      textStyle:{fontSize:Math.max(14,fontSize-2)},
       formatter: (p) => {
         const d = p.value;
         return `
@@ -355,26 +368,26 @@ function renderBubble(rows) {
     legend: {
       top: 4,
       data: ["未患病", "患心血管疾病"],
-      textStyle: { fontWeight: 600, color: ink() },
+      textStyle: { fontWeight: 600, color: ink(), fontSize },
     },
-    grid: { left: 54, right: 24, top: 44, bottom: 65 },
+    grid: { left: 32 + fontSize*2, right: 24, top: 46, bottom: 64 + fontSize },
     dataZoom: [
       { type: "inside" },
-      { type: "slider", height: 18, bottom: 8 },
+      { type: "slider", height: 18, bottom: 8, textStyle:{color:ink(),fontSize:Math.max(12,fontSize-3)}, ...lightZoomStyle() },
     ],
     xAxis: {
-      axisLabel:{color:ink()},nameTextStyle:{color:ink()},name: "收缩压(mmHg)",
+      axisLabel:{color:ink(),fontSize},nameTextStyle:{color:ink(),fontSize},name: "收缩压(mmHg)",
       nameLocation: "middle",
-      nameGap: 24,
+      nameGap: fontSize+13,
       min: 70,
       max: 240,
-      splitLine: { lineStyle: { color: "rgba(148,163,184,.16)" } },
+      splitLine: { lineStyle: { color: dashboardGridColor("rgba(148,163,184,.16)") } },
     },
     yAxis: {
-      axisLabel:{color:ink()},nameTextStyle:{color:ink()},name: "舒张压(mmHg)",nameLocation:"middle",nameGap:30,
+      axisLabel:{color:ink(),fontSize},nameTextStyle:{color:ink(),fontSize},name: "舒张压(mmHg)",nameLocation:"middle",nameGap:fontSize*2+8,
       min: 40,
       max: 150,
-      splitLine: { lineStyle: { color: "rgba(148,163,184,.16)" } },
+      splitLine: { lineStyle: { color: dashboardGridColor("rgba(148,163,184,.16)") } },
     },
     series: [
       {
@@ -396,19 +409,21 @@ function renderBubble(rows) {
 }
 
 function renderRadar(radar) {
+  const fontSize=dashboardLabelSize(charts.radar.getDom());
   charts.radar.setOption({
-    tooltip: { trigger: "item" },
+    tooltip: { trigger: "item", textStyle:{fontSize:Math.max(14,fontSize-2)} },
     legend: {
       top: 4,
       data: ["健康群体均值", "患病群体均值"].filter((_,i)=>[radar.healthy,radar.disease][i][0]>0),
-      textStyle: { fontWeight: 600, color: ink() },
+      textStyle: { fontWeight: 600, color: ink(), fontSize },
     },
     radar: {
       radius: "61%",
       center: ["50%", "55%"],
       indicator: radar.indicators.map((a,i)=>({...a,max:Math.max(a.max,radar.healthy[i]||0,radar.disease[i]||0)})),
-      axisName: { color: ink(), fontWeight: 700, fontSize: 12 },
+      axisName: { color: ink(), fontWeight: 700, fontSize },
       splitArea: { areaStyle: { color: isDark()?["#1b2a40", "#142135"]:["#eff7fc","#fff"] } },
+      ...(isDark()?{}:{axisLine:{lineStyle:{color:"#89a6bc"}},splitLine:{lineStyle:{color:"#a4bbce"}}}),
     },
     series: [
       {
@@ -434,11 +449,9 @@ function renderRadar(radar) {
   }, true);
 }
 
-let heatData;
 function renderHeatmap(hm) {
   const scaleMin=0,scaleMax=100;
-  heatData=hm;
-  const small=$("chart-heatmap").clientWidth<395;
+  const fontSize=dashboardLabelSize(charts.heatmap.getDom(),11);
   const values=new Map(hm.data.filter(d=>d[3]>0&&Number.isFinite(d[2])).map(d=>[d[0]+":"+d[1],d]));
   const coloredData=hm.y_labels.flatMap((_,y)=>hm.x_labels.map((_,x)=>{
     const d=values.get(x+":"+y);
@@ -453,28 +466,28 @@ function renderHeatmap(hm) {
     animationDuration: 250,animationDurationUpdate:350,
     tooltip: {
       confine: true,
-      backgroundColor: "#0b1b2d",
-      borderColor: "#3c6685",
-      textStyle: { color: "#f2f8ff" },
+      backgroundColor: isDark()?"#0b1b2d":"#fbfeff",
+      borderColor: isDark()?"#3c6685":"#82a9c3",
+      textStyle: { color: isDark()?"#f2f8ff":"#17354e", fontSize:Math.max(14,fontSize-2) },
       formatter: (p) => {
         const d = p.value;
         if(!d[3])return "该组暂无样本";
         return `
           <div style="font-weight:800;margin-bottom:6px;">${hm.x_labels[d[0]]} × ${hm.y_labels[d[1]]}</div>
-          <div>患病率：<b style="color:#ffbd66;font-size:16px;">${d[2]}%</b></div>
+          <div>患病率：<b style="color:${isDark()?"#ffbd66":"#9a5005"};font-size:${Math.max(16,fontSize)}px;">${d[2]}%</b></div>
           <div>样本人数：${Number(d[3]).toLocaleString()} 人</div>
           <div>平均 BMI：${d[4]}</div>
         `;
       },
     },
-    grid: { left: small?57:72, right: 4, top: 10, bottom: 36 },
+    grid: { left: Math.ceil(fontSize*5.5), right: 4, top: 10, bottom: fontSize+24 },
     xAxis: {
       type: "category",
       data: hm.x_labels,
       splitArea: { show: false },
       axisLine: { lineStyle: { color: "#45617d" } },
       axisTick: { show: false },
-      axisLabel: { color: ink(), fontWeight: 700, fontSize: small?10:12, margin: 6,interval:0,formatter:s=>s.replace("岁及以上","+").replace("岁","") },
+      axisLabel: { color: ink(), fontWeight: 700, fontSize, margin: 6,interval:0,formatter:s=>s.replace("岁及以上","+").replace("岁","") },
     },
     yAxis: {
       type: "category",
@@ -482,7 +495,7 @@ function renderHeatmap(hm) {
       splitArea: { show: false },
       axisLine: { lineStyle: { color: "#45617d" } },
       axisTick: { show: false },
-      axisLabel: { color: ink(), fontWeight: 700, fontSize: small?10:12, margin: 6,interval:0,formatter:s=>s.replace("岁及以上","+").replace("岁","") },
+      axisLabel: { color: ink(), fontWeight: 700, fontSize, margin: 6,interval:0,formatter:s=>s.replace("岁及以上","+").replace("岁","") },
     },
     // No visualMap: no draggable slider or floating color controller.
     series: [{
@@ -496,7 +509,7 @@ function renderHeatmap(hm) {
         formatter: p=>p.value[3]?p.value[2].toFixed(1)+"%":"—",
         color: "#ffffff",
         fontWeight: 800,
-        fontSize: small?10:13,
+        fontSize,
         textBorderColor: "rgba(4,13,24,.78)",
         textBorderWidth: 0,
       },
@@ -507,7 +520,7 @@ function renderHeatmap(hm) {
           shadowBlur: 14,
           shadowColor: "rgba(56,189,248,.55)",
         },
-        label: { fontSize: small?10:14, fontWeight: 900 },
+        label: { fontSize, fontWeight: 900 },
       },
     }],
   });
@@ -519,6 +532,7 @@ function renderHeatmap(hm) {
 }
 
 function renderSankey(sk) {
+  const fontSize=dashboardLabelSize(charts.sankey.getDom());
   const coloredNodes = sk.nodes.map((n) => ({
     name: n.name,
     itemStyle: {
@@ -531,6 +545,7 @@ function renderSankey(sk) {
   charts.sankey.setOption({
     tooltip: {
       trigger: "item",
+      textStyle:{fontSize:Math.max(14,fontSize-2)},
       formatter: (p) => {
         if (p.dataType === "edge") {
           return `${p.data.source} → ${p.data.target}<br/>人群数量：<b>${p.data.value.toLocaleString()} 人</b>`;
@@ -542,7 +557,7 @@ function renderSankey(sk) {
       {
         type: "sankey",
         left: 8,
-        right: 80,
+        right: fontSize*7,
         top: 16,
         bottom: 16,
         nodeWidth: 13,
@@ -551,7 +566,7 @@ function renderSankey(sk) {
         data: coloredNodes,
         links: sk.links,
         lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.45 },
-        label: { color: ink(), fontWeight: 600, fontSize: 11, textBorderColor:panelColor(),textBorderWidth:3 },
+        label: { color: ink(), fontWeight: 600, fontSize, textBorderColor:panelColor(),textBorderWidth:3 },
       },
     ],
   }, true);
@@ -567,6 +582,7 @@ const EXPLORE_FIELDS = {
 };
 
 function renderExplorer() {
+  const fontSize=dashboardLabelSize(charts.explorer.getDom());
   if (!explorerRows.length) return charts.explorer.clear();
   const xKey = Number(document.getElementById("explore-x").value);
   const yKey = Number(document.getElementById("explore-y").value);
@@ -587,15 +603,15 @@ function renderExplorer() {
   }));
   charts.explorer.setOption({
     animationDuration: 450,
-    tooltip: { trigger: "item", formatter: (p) => {
+    tooltip: { trigger: "item", textStyle:{fontSize:Math.max(14,fontSize-2)}, formatter: (p) => {
       const v=p.value;
       return `<b>${p.seriesName}</b><br/>${EXPLORE_FIELDS[xKey].name}：${v[0]}<br/>${EXPLORE_FIELDS[yKey].name}：${v[1]}<br/>状态：${v[2] ? "患病" : "未患病"}<br/>胆固醇等级：${v[3]}<br/>模型风险分：${v[4]}%<br/>记录 ID：${v[5]}<br/><span style="color:#94a3b8">点击散点可筛选患病状态</span>`;
     }},
-    legend: { top: 4, textStyle: { color: ink() } },
-    grid: { left: 68, right: 28, top: 48, bottom: 72 },
-    xAxis: { name: EXPLORE_FIELDS[xKey].name, nameLocation: "middle", nameGap: 30, axisLabel: {color:ink()}, nameTextStyle:{color:ink()}, splitLine:{lineStyle:{color:"rgba(148,163,184,.12)"}}, axisLine:{lineStyle:{color:"#475569"}} },
-    yAxis: { name: EXPLORE_FIELDS[yKey].name, nameLocation: "middle", nameGap: 48, axisLabel: {color:ink()}, nameTextStyle:{color:ink()}, splitLine:{lineStyle:{color:"rgba(148,163,184,.12)"}}, axisLine:{lineStyle:{color:"#475569"}} },
-    dataZoom: [{type:"inside"},{type:"slider",height:14,bottom:8,borderColor:"#334155",textStyle:{color:ink()},backgroundColor:panelColor(),fillerColor:"rgba(56,189,248,.16)"}],
+    legend: { top: 4, textStyle: { color: ink(), fontSize } },
+    grid: { left: 54+fontSize*2, right: 28, top: 48, bottom: 62+fontSize },
+    xAxis: { name: EXPLORE_FIELDS[xKey].name, nameLocation: "middle", nameGap: fontSize+17, axisLabel: {color:ink(),fontSize}, nameTextStyle:{color:ink(),fontSize}, splitLine:{lineStyle:{color:dashboardGridColor("rgba(148,163,184,.12)")}}, axisLine:{lineStyle:{color:"#475569"}} },
+    yAxis: { name: EXPLORE_FIELDS[yKey].name, nameLocation: "middle", nameGap: Math.max(48,fontSize*2+8), axisLabel: {color:ink(),fontSize}, nameTextStyle:{color:ink(),fontSize}, splitLine:{lineStyle:{color:dashboardGridColor("rgba(148,163,184,.12)")}}, axisLine:{lineStyle:{color:"#475569"}} },
+    dataZoom: [{type:"inside"},{type:"slider",height:14,bottom:8,borderColor:"#334155",textStyle:{color:ink(),fontSize:Math.max(12,fontSize-3)},backgroundColor:panelColor(),fillerColor:"rgba(56,189,248,.16)",...lightZoomStyle()}],
     series,
   }, true);
 }
@@ -605,7 +621,7 @@ async function exportDashboardReport(){
   const button=$("btn-export-report");
   pdfBusy=true;syncTools();button.textContent="正在生成 PDF…";
   try{
-    charts.motion.pause();stopChol();
+    charts.motion.pause();
     const filters={};
     for(const chip of document.querySelectorAll("#filter-summary .filter-chip:not(.is-default)")){
       const [key,value]=chip.textContent.split("：");
@@ -616,7 +632,7 @@ async function exportDashboardReport(){
       const key=card.dataset.chart;
       const number=card.querySelector(".chart-number")?.textContent;
       const title=card.querySelector(".chart-title, #explorer-title").textContent;
-      const detail=key==="terrain"?" · Z 血糖偏高占比（含很高） · 颜色 平均模型风险分 · "+charts.terrain.layerName:
+      const detail=key==="terrain"?" · 柱高为模型评分，柱色为样本患病率":
         key==="motion"?" · "+charts.motion.sourceLabel+" · "+$("age-label").textContent:"";
       return chartImage((number?number+"  ":"")+title+detail,charts[key]);
     });
@@ -632,38 +648,33 @@ $("btn-explore-update").onclick=renderExplorer;
 ["explore-x","explore-y","explore-color","explore-size"].forEach(id=>$(id).onchange=renderExplorer);
 $("btn-export-report").onclick=()=>ready?exportDashboardReport():showToast("正在加载记录");
 $("btn-refresh").onclick=()=>refresh();
+$("clear-density-region").onclick=()=>{
+  riskSelection=null;
+  loadDashboard();
+};
 $("btn-reset-filter").onclick=()=>{
+  riskSelection=null;
+  charts.terrain.setLevel(1);
   document.querySelectorAll(".dashboard-filter select").forEach(el=>el.value="");loadDashboard();
 };
 $("stream").onclick=toggleStream;
 $("compare").onclick=()=>{showDrift();$("drift").scrollIntoView({behavior:"smooth"})};
 $("hide-drift").onclick=()=>$("drift").hidden=true;
-function stopChol(){
-  clearInterval(cholTimer);cholTimer=null;
-  $("chol-play").textContent="▷ 播放";$("chol-play").setAttribute("aria-pressed","false");
-}
-$("chol-play").onclick=()=>{
-  if(cholTimer||barLayers.length<2)return stopChol();
-  $("chol-play").textContent="Ⅱ 暂停";$("chol-play").setAttribute("aria-pressed","true");
-  const advance=()=>{
-    if(!barLayers.length||document.hidden||loading)return;
-    const range=$("chol-range");range.value=+range.value%barLayers.length+1;
-    renderLayer();
-  };
-  advance();cholTimer=setInterval(advance,2800);
-};
-$("layer-by").onchange=()=>{
-  stopChol();
-  const range=$("chol-range");
-  // Restore the range before changing its value after the single overall view.
-  const by=$("layer-by").value;
-  range.max=RiskBars.labels[by].length;
-  range.value=by==="bmi"?2:by==="all"?1:activeParams.get("cholesterol")||1;
-  prepareLayers();
-};
-$("chol-range").oninput=()=>{stopChol();renderLayer()};
 window.addEventListener("themechange",()=>{
-  renderAll();if(!$("drift").hidden)showDrift()});
+  const views = Object.fromEntries(Object.keys(chartRenderers).map(name=>{
+    const option=charts[name].getOption();
+    const view={};
+    if(option?.dataZoom?.length)view.dataZoom=option.dataZoom.map(({start,end})=>({start,end}));
+    if(option?.legend?.length)view.legend=option.legend.map(({selected})=>({selected}));
+    return [name,view];
+  }));
+  charts.terrain.render();
+  renderAll();
+  for(const [name,view] of Object.entries(views)){
+    if(Object.keys(view).length&&!charts[name].getDom().classList.contains("empty"))charts[name].setOption(view);
+  }
+  if(!$("drift").hidden)showDrift();
+});
 window.addEventListener("storage",e=>{if(e.key==="cv-import-v3.1"){checkImport();scheduleRefresh()}});
 window.addEventListener("resize",()=>driftChart?.resize());
 window.addEventListener("pageshow",e=>{if(e.persisted){checkImport();scheduleRefresh()}});

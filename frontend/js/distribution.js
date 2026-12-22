@@ -122,13 +122,14 @@ class Distribution extends Plot {
     this.colors=isDark()?["#1bd4e7","#ff5579"]:["#00899e","#d93759"];
     this.names=["未患病","患心血管疾病"];
     const {w,h,g}=this,side=w>=935,two=w<610;
+    const fontSize=dashboardLabelSize(this.el);
     if(!this.data.counts.some(Boolean)){
       this.text("当前条件暂无样本",w/2,h/2,15);return;
     }
     const sep=side?w*.655:w,groupX=side?sep+24:4,groupTop=side?18:two?660:426;
     const col=(sep-(side?18:0))/(two?2:4);
     const tall=side?h-48:two?290:365;
-    this.text(w<470?"连续生理指标 · 分裂小提琴图":"连续生理指标分布对比  ·  分裂小提琴图",4,18,w<510?14:16,this.fg,"left",700);
+    this.text(w<470?"连续生理指标 · 分裂小提琴图":"连续生理指标分布对比  ·  分裂小提琴图",4,18,fontSize+2,this.fg,"left",700);
     g.setLineDash([4,5]);
     if(side)this.line({x:sep,y:6},{x:sep,y:h-10},gridColor(),1.5);
     else this.line({x:0,y:groupTop-22},{x:w,y:groupTop-22},gridColor(),1.5);
@@ -136,11 +137,11 @@ class Distribution extends Plot {
     for(let i=0;i<4;i++){
       this.violin(i,(i%(two?2:4))*col,44+(two&&i>=2?301:0),col,tall);
     }
-    this.text(w<470?"离散因子 · 患病构成":"离散因子患病构成  ·  100% 堆叠",groupX,groupTop,w<510?14:16,this.fg,"left",700);
+    this.text(w<470?"离散因子 · 患病构成":"离散因子患病构成  ·  100% 堆叠",groupX,groupTop,fontSize+2,this.fg,"left",700);
     const unit=(h-groupTop-24)/11;
     let y=groupTop+19;
     for(const group of this.data.groups){
-      this.text(group.title,groupX,y+unit*.55,13,this.fg,"left",700);
+      this.text(group.title,groupX,y+unit*.55,fontSize,this.fg,"left",700);
       y+=unit;
       for(const part of group.parts){
         this.bar(group.title,part,groupX,y,w-groupX-6,unit);
@@ -152,20 +153,23 @@ class Distribution extends Plot {
     const metric=DistributionStats.metrics[index],pair=this.data.pairs[index];
     const {lo,hi,step,curves,max}=DistributionStats.shape(metric,pair,this.full);
     const small=w<148,top=y+43,bottom=y+h-22,mid=x+w*.55,reach=w*.356;
+    const fontSize=this.fullscreen ? Math.min(dashboardLabelSize(this.el),Math.max(13,Math.floor(w/10))) :
+      w<200 ? 11 : plotLabelSize(this.w);
+    const axisX=x+fontSize*2.2;
     const pos=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
     const {g}=this;
     const title=metric.name+(metric.unit?" ("+metric.unit+")":"");
-    this.text(title,x+w*.52,y+13,small?12:14,this.fg,"center",700);
+    this.text(title,x+w*.52,y+13,fontSize+1,this.fg,"center",700);
     for(let v=lo;v<=hi;v+=step){
-      this.text(v,x+(small?18:23),pos(v),small?9:11,ink(),"right");
-      this.line({x:x+(small?21:28),y:pos(v)},{x:x+w-5,y:pos(v)});
+      this.text(v,axisX,pos(v),fontSize,ink(),"right");
+      this.line({x:axisX+4,y:pos(v)},{x:x+w-5,y:pos(v)});
     }
     g.setLineDash([4,4]);this.line({x:mid,y:top},{x:mid,y:bottom},isDark()?"#55738d":"#aac0d1");g.setLineDash([]);
     for(let i=0;i<2;i++){
       const info=pair[i],sign=i===0?-1:1,c=this.colors[i],a=curves[i];
       const region={x:i===0?x:mid,y,w:i===0?mid-x:x+w-mid,h};
       if(!info){
-        this.text("无样本",mid+sign*w*.21,(top+bottom)/2,10,ink());
+        this.text("无样本",mid+sign*w*.21,(top+bottom)/2,this.fullscreen?fontSize:10,ink());
         this.hits.push({...region,info:this.names[i]+" · 无样本"});continue;
       }
       this.hits.push({...region,info:[title+" · "+this.names[i],info.n.toLocaleString()+" 人","中位数   "+this.fmt(info.mid),
@@ -191,32 +195,40 @@ class Distribution extends Plot {
       const boxHeight=Math.max(2,pos(info.q1)-pos(info.q3));
       this.box(bx-bw/2,pos(info.q3),bw,boxHeight,1,c+"a5");
       g.strokeStyle=c;g.lineWidth=1.4;g.strokeRect(bx-bw/2,pos(info.q3),bw,boxHeight);
-      this.dot({x:bx,y:pos(info.mid)},4.5,"white",c,1.8);
       const label=String(this.fmt(info.mid));
-      const labelSize=w<160?11:13;
+      const labelSize=fontSize;
       g.font="700 "+labelSize+"px Segoe UI";
       const labelW=Math.ceil(g.measureText(label).width)+10;
-      const labelX=bx+sign*(labelW/2+7);
-      this.box(labelX-labelW/2,pos(info.mid)-10,labelW,20,5,isDark()?"#0b1b30ed":"#fffffff5");
-      this.text(label,labelX,pos(info.mid),labelSize,c,"center",700);
+      const labelH=Math.max(20,labelSize+8);
+      const preferredX=bx+sign*(labelW/2+7);
+      const labelX=this.fullscreen&&sign<0 ? Math.max(preferredX,axisX+5+labelW/2) : preferredX;
+      const medianY=pos(info.mid);
+      const labelY=labelX>preferredX && labelX+labelW/2>bx-6 ? medianY-labelH/2-7 : medianY;
+      this.box(labelX-labelW/2,labelY-labelH/2,labelW,labelH,5,isDark()?"#0b1b30ed":"#fffffff5");
+      this.text(label,labelX,labelY,labelSize,c,"center",700);
+      this.dot({x:bx,y:medianY},4.5,"white",c,1.8);
     }
   }
   bar(title,part,x,y,w,h){
     const [a,b]=part.n,total=a+b,ratio=total?a/total:0;
     const p=Math.round(ratio*1000);
     const pct=[(p/10).toFixed(1)+"%",((1000-p)/10).toFixed(1)+"%"];
-    const left=x+(w<320?57:68),width=w+x-left,barH=Math.min(h*.7,38),t=y+(h-barH)/2;
+    const fontSize=this.fullscreen ? Math.min(dashboardLabelSize(this.el),Math.max(14,Math.floor(w/15))) :
+      w<320 ? 12 : plotLabelSize(this.w);
+    const left=x+fontSize*4+12,width=w+x-left,barH=Math.min(h*.7,38),t=y+(h-barH)/2;
     const g=this.g;
-    this.text(part.name,left-10,y+h/2,w<320?11:12,ink(),"right");
+    this.text(part.name,left-10,y+h/2,fontSize,ink(),"right");
     this.box(left,t,width,barH,5,gridColor());
     if(total){
       g.save();g.beginPath();g.roundRect(left,t,width,barH,5);g.clip();
       g.fillStyle=this.colors[1];g.fillRect(left,t,width,barH);
       g.fillStyle=this.colors[0];g.fillRect(left,t,ratio*width,barH);
+      g.font="700 "+fontSize+'px "Segoe UI","Microsoft YaHei",sans-serif';
       for(const i of [0,1]){
         const span=width*(i?1-ratio:ratio);
-        if(span<40)continue;
-        this.text(pct[i],i?left+width-span/2:left+span/2,y+h/2,span<55?10:12,isDark()?"#071c2b":"white","center",700);
+        const requiredWidth=this.fullscreen ? g.measureText(pct[i]).width+8 : fontSize*3.5;
+        if(span<requiredWidth)continue;
+        this.text(pct[i],i?left+width-span/2:left+span/2,y+h/2,fontSize,isDark()?"#071c2b":"white","center",700);
       }
       g.restore();
     }else this.text("无样本",left+width/2,y+h/2,11,ink());

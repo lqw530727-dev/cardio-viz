@@ -5,6 +5,10 @@ from database import DB_PATH
 
 AGE_GROUP_ORDER = ["<40岁", "40-49岁", "50-54岁", "55-59岁", "60岁及以上"]
 BP_LEVEL_ORDER = ["正常", "正常高值", "1级高血压", "2级高血压", "3级高血压"]
+SYSTOLIC_BOUNDS = (None, 120, 140, 160, 180, None)
+RISK_PP_EDGES = (float("-inf"), 35, 45, 55, 65, 75, 85, float("inf"))
+RISK_BMI_EDGES = tuple(18 + 2.5 * i for i in range(9))
+RISK_CHOLESTEROL = {1: "正常", 2: "偏高", 3: "很高"}
 
 LIFESTYLE_GROUPS = [
     {"key": "nosmoke_active", "name": "不吸烟+规律运动", "smoke": 0, "active": 1, "color": "#0284c7"},
@@ -21,6 +25,15 @@ def _query_filtered_df(
     cholesterol: Optional[int] = None,
     smoke: Optional[int] = None,
     cardio: Optional[int] = None,
+    systolic_bin: Optional[int] = None,
+    min_bmi: Optional[float] = None,
+    max_bmi: Optional[float] = None,
+    min_pulse_pressure: Optional[float] = None,
+    max_pulse_pressure: Optional[float] = None,
+    min_age: Optional[float] = None,
+    max_age_exclusive: Optional[float] = None,
+    min_risk_score: Optional[float] = None,
+    max_risk_score: Optional[float] = None,
 ) -> pd.DataFrame:
     conditions = []
     params = []
@@ -34,6 +47,14 @@ def _query_filtered_df(
     if bp_level:
         conditions.append("bp_level = ?")
         params.append(bp_level)
+    if systolic_bin is not None:
+        lower, upper = SYSTOLIC_BOUNDS[systolic_bin:systolic_bin + 2]
+        if lower is not None:
+            conditions.append("ap_hi >= ?")
+            params.append(lower)
+        if upper is not None:
+            conditions.append("ap_hi < ?")
+            params.append(upper)
     if cholesterol is not None:
         conditions.append("cholesterol = ?")
         params.append(cholesterol)
@@ -43,6 +64,19 @@ def _query_filtered_df(
     if cardio is not None:
         conditions.append("cardio = ?")
         params.append(cardio)
+    for condition, value in (
+        ("bmi >= ?", min_bmi),
+        ("bmi < ?", max_bmi),
+        ("ap_hi - ap_lo >= ?", min_pulse_pressure),
+        ("ap_hi - ap_lo < ?", max_pulse_pressure),
+        ("age_years >= ?", min_age),
+        ("age_years < ?", max_age_exclusive),
+        ("risk_score >= ?", min_risk_score),
+        ("risk_score <= ?" if max_risk_score == 100 else "risk_score < ?", max_risk_score),
+    ):
+        if value is not None:
+            conditions.append(condition)
+            params.append(value)
 
     where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
     query = f"""
@@ -57,6 +91,59 @@ def _query_filtered_df(
     df = pd.read_sql_query(query, conn, params=params)
     conn.close()
     return df
+
+
+def _risk_axis(edges):
+    bins = []
+    for lower, upper in zip(edges, edges[1:]):
+        if lower == float("-inf"):
+            bins.append({"min": None, "max": upper, "label": f"<{upper:g}"})
+        elif upper == float("inf"):
+            bins.append({"min": lower, "max": None, "label": f"≥{lower:g}"})
+        else:
+            bins.append({"min": lower, "max": upper, "label": f"{lower:g}–<{upper:g}"})
+    return bins
+
+
+def build_risk_bins(
+    gender: Optional[int] = None,
+    age_group: Optional[str] = None,
+    bp_level: Optional[str] = None,
+    smoke: Optional[int] = None,
+    cardio: Optional[int] = None,
+    systolic_bin: Optional[int] = None,
+) -> dict:
+    df = _query_filtered_df(gender=gender, age_group=age_group, bp_level=bp_level,
+                            smoke=smoke, cardio=cardio, systolic_bin=systolic_bin)
+    pp_bins = _risk_axis(RISK_PP_EDGES)
+    bmi_bins = _risk_axis(RISK_BMI_EDGES)
+    grouped = (
+        df.assign(
+            x=pd.cut(df["ap_hi"] - df["ap_lo"], RISK_PP_EDGES, right=False, labels=False),
+            y=pd.cut(df["bmi"], RISK_BMI_EDGES, right=False, labels=False),
+        )
+        .groupby(["cholesterol", "x", "y"])
+        .agg(n=("cardio", "size"), cases=("cardio", "sum"), score=("risk_score", "mean"))
+    )
+    cells = {(level, int(x), int(y)): (int(n), int(cases), float(score))
+             for (level, x, y), (n, cases, score) in grouped.iterrows()}
+    totals = df["cholesterol"].value_counts()
+    layers = []
+    for level, label in RISK_CHOLESTEROL.items():
+        layer_cells = []
+        total = 0
+        for y in range(len(bmi_bins)):
+            for x in range(len(pp_bins)):
+                n, cases, score = cells.get((level, x, y), (0, 0, None))
+                total += n
+                layer_cells.append({
+                    "x": x, "y": y, "n": n, "cases": cases,
+                    "score": round(score, 2) if n else None,
+                    "prevalence": round(cases * 100 / n, 2) if n else None,
+                })
+        layers.append({"level": level, "label": label, "total": total,
+                       "outside": int(totals.get(level, 0)) - total, "cells": layer_cells})
+    return {"pp_bins": pp_bins, "bmi_bins": bmi_bins, "layers": layers, "anchor": {"x": 1, "y": 3}}
 
 
 def build_gapminder_data(df: pd.DataFrame) -> dict:
@@ -127,8 +214,21 @@ def build_dashboard_data(
     smoke: Optional[int] = None,
     cardio: Optional[int] = None,
     sample_size: int = 1200,
+    systolic_bin: Optional[int] = None,
+    min_bmi: Optional[float] = None,
+    max_bmi: Optional[float] = None,
+    min_pulse_pressure: Optional[float] = None,
+    max_pulse_pressure: Optional[float] = None,
+    min_age: Optional[float] = None,
+    max_age_exclusive: Optional[float] = None,
+    min_risk_score: Optional[float] = None,
+    max_risk_score: Optional[float] = None,
 ) -> dict:
-    df = _query_filtered_df(gender, age_group, bp_level, cholesterol, smoke, cardio)
+    df = _query_filtered_df(
+        gender, age_group, bp_level, cholesterol, smoke, cardio, systolic_bin,
+        min_bmi, max_bmi, min_pulse_pressure, max_pulse_pressure,
+        min_age, max_age_exclusive, min_risk_score, max_risk_score,
+    )
     total = int(len(df))
     if total == 0:
         return {

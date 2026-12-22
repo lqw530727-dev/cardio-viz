@@ -114,6 +114,7 @@ function choosePreset(key){
   return runPrediction(key);
 }
 function renderGauge(res) {
+  const detailSize=plotLabelSize(pCharts.gauge.getWidth())*2+2;
   const prob=res.risk_probability,orig=(simResult?.baseline||baseline).risk_probability;
   const color=prob<35?"#10a985":prob<65?"#d28c23":"#e8596e";
   const arc={type:"gauge",min:0,max:100,startAngle:180,endAngle:0,radius:"88%",center:["50%","71%"],
@@ -123,7 +124,7 @@ function renderGauge(res) {
   pCharts.gauge.setOption({
     series:[{...arc,axisLine:{show:false},pointer:{show:simulation,width:6,length:"95%",itemStyle:{color:"#91a2b7",opacity:.6}},data:[{value:orig}]},
       {...arc,pointer:{length:"87%",width:5,itemStyle:{color:ink()}},anchor:{show:true,size:11,itemStyle:{color:ink()}},
-        detail:{show:true,offsetCenter:[0,"29%"],formatter:v=>pct(v),fontSize:24,fontWeight:800,color,valueAnimation:true},data:[{value:prob}]}]
+        detail:{show:true,offsetCenter:[0,"31%"],formatter:v=>pct(v),fontSize:detailSize,fontWeight:800,color,valueAnimation:true},data:[{value:prob}]}]
   });
   const diff=simResult?.risk_delta??prob-orig;
   $("gauge-delta").textContent=simulation?`灰针为原始风险 ${pct(orig)} · ${baseline.risk_level} → ${res.risk_level}　${diff<0?"↓":diff>0?"↑":"="} ${Math.abs(diff).toFixed(2)} 个百分点`:"低风险 < 35%　·　中风险 35% 至 < 65%　·　高风险 ≥ 65%";
@@ -139,39 +140,42 @@ function renderShap(res) {
   const values=items.map(i=>i.shap_value);
   const max=Math.max(.01,...values.map(Math.abs),...Array.from(ref.values(),Math.abs))*1.12;
   const isLocked=i=>i.mutable===false||(i.mutable==null&&["age_years","gender","height"].includes(i.feature));
-  const compact=$("chart-shap").clientWidth<460;
+  const width=pCharts.shap.getWidth(), compact=width<460;
+  const fontSize=plotLabelSize(width);
+  const labelWidth=compact?fontSize*8+14:fontSize*10+24;
   const label=i=>(simulation&&isLocked(i)?"🔒 ":"")+i.label.replace(/（.*?）/,"").replace("体质指数 BMI","BMI")+(compact?"":"  "+i.value);
   const compare=items.map(i=>ref.has(i.feature)?i.baseline_shap??ref.get(i.feature):null);
   const series=[
     {type:"bar",barWidth:13,barGap:"-100%",z:2,data:items.map(i=>({
       value:i.shap_value,itemStyle:{color:i.shap_value>=0?"#f26878":"#18b38c",borderRadius:i.shap_value>=0?[0,4,4,0]:[4,0,0,4]},
       label:{position:i.shap_value>=0?"right":"left"}})),
-      label:{show:true,color:ink(),fontWeight:700,fontSize:10,formatter:p=>(p.value>0?"+":"")+p.value.toFixed(3)},
+      label:{show:true,color:ink(),fontWeight:700,fontSize,formatter:p=>(p.value>0?"+":"")+p.value.toFixed(3)},
       markLine:{symbol:"none",silent:true,label:{show:false},lineStyle:{type:"solid",color:ink(),opacity:.65},data:[{xAxis:0}]}},
     {type:"bar",z:4,silent:true,barWidth:13,data:simulation?compare:[],
       itemStyle:{color:"transparent",borderColor:"#8098ad",borderType:"dashed",borderWidth:1.3}}
   ];
   pCharts.shap.setOption({
-    animationDurationUpdate:340,grid:{left:compact?116:158,right:41,top:8,bottom:32},
+    animationDurationUpdate:340,grid:{left:labelWidth,right:fontSize*4,top:8,bottom:fontSize+21},
     tooltip:{confine:true,trigger:"axis",formatter:p=>{
       const i=items[p[0].dataIndex];
       return i.label+" · "+i.value+"<br>SHAP　"+i.shap_value+(simulation?"<br>原始贡献　"+(ref.get(i.feature)??"未列入前列")+(ref.has(i.feature)&&i.shap_delta!=null?"<br>贡献变化　"+signed(i.shap_delta):""):"");
     }},
-    xAxis:{type:"value",min:-max,max,interval:max/2,axisLabel:{color:ink(),fontSize:10,formatter:v=>+v.toFixed(2)},splitLine:{lineStyle:{color:gridColor()}}},
+    xAxis:{type:"value",min:-max,max,interval:max/2,axisLabel:{color:ink(),fontSize,formatter:v=>+v.toFixed(2)},splitLine:{lineStyle:{color:gridColor()}}},
     yAxis:{type:"category",inverse:true,data:items.map(label),axisLine:{show:false},axisTick:{show:false},
-      axisLabel:{align:"left",margin:compact?112:153,interval:0,color:ink(),fontSize:11}},
+      axisLabel:{align:"left",margin:labelWidth-5,interval:0,color:ink(),fontSize}},
     series
   });
 }
 function renderRadar(res) {
+  const fontSize=plotLabelSize(pCharts.radar.getWidth());
   const indicators=cohort?.indicators||["年龄","BMI","收缩压","舒张压","胆固醇","血糖"].map((name,i)=>({name,max:[75,40,180,110,3,3][i]}));
   const data=[[example?"示例个体":"当前个体",res.radar_profile,"#13ab96"]];
   if(cohort?.healthy[0]>0)data.push(["未患病均值",cohort.healthy,"#349eda"]);
   if(cohort?.disease[0]>0)data.push(["患病均值",cohort.disease,"#ef7286"]);
   pCharts.radar.setOption({
-    tooltip:{},legend:{top:4,itemWidth:15,textStyle:{color:ink(),fontSize:11}},
+    tooltip:{},legend:{top:4,itemWidth:15,textStyle:{color:ink(),fontSize}},
     radar:{radius:"60%",center:["50%","56%"],indicator:indicators.map((a,i)=>({...a,max:Math.max(a.max,res.radar_profile[i])})),
-      axisName:{color:ink(),fontSize:11},splitArea:{areaStyle:{color:[gridColor(),"transparent"]}},splitLine:{lineStyle:{color:gridColor()}}},
+      axisName:{color:ink(),fontSize},splitArea:{areaStyle:{color:[gridColor(),"transparent"]}},splitLine:{lineStyle:{color:gridColor()}}},
     series:[{type:"radar",data:data.map(([name,value,color],i)=>({name,value,lineStyle:{color,width:2,type:i?"dashed":"solid"},itemStyle:{color},areaStyle:{color,opacity:i?0:.18}}))}]
   },true);
 }
@@ -224,11 +228,18 @@ form.oninput=e=>{
 };
 $("btn-preset-low").onclick=()=>choosePreset("low");
 $("btn-preset-high").onclick=()=>choosePreset("high");
-for(const chart of Object.values(pCharts)){
+for(const [name,chart] of Object.entries(pCharts)){
+  const render={gauge:renderGauge,shap:renderShap,radar:renderRadar}[name];
+  let fontSize;
   new ResizeObserver(()=>{
     if(!chart.getDom().clientWidth)return;
     chart.resize();
-    if(chart===pCharts.shap&&current)renderShap(current);
+    const nextSize=plotLabelSize(chart.getWidth());
+    if(current&&name==="gauge"&&fontSize!==nextSize){
+      chart.setOption({series:[{}, {detail:{fontSize:nextSize*2+2}}]});
+    }
+    if(current&&(name==="shap"||(name==="radar"&&fontSize!==nextSize)))render(current);
+    fontSize=nextSize;
   }).observe(chart.getDom());
 }
 window.addEventListener("themechange",()=>{

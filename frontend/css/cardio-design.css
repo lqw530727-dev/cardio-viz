@@ -1,0 +1,1189 @@
+.cv-design {
+  --frame: #b7cfe2;
+  --frame-strong: #6badd8;
+  --frame-glow: #007cc318;
+  --header-ink: #183551;
+  --edge-mid: #158bca;
+  --edge-peak: #32b2df;
+  --edge-glow: #17a6d681;
+  --title-fill: #d2eafa;
+  --title-halo: #9dddee9e;
+  --title-rail: #168db8;
+  --title-rail-tail: #217fa255;
+  --title-number: #d8effb;
+  --room-veil: linear-gradient(180deg, #edf5ffec, #edf5ffd9 46%, #dbeaf3cf);
+  --glass-card: #fffffff0;
+  --glass-surface: #f4f9fce8;
+  --note-ink: #415c76;
+  --body-size: 1rem;
+  --note-size: .9375rem;
+  --control-size: .9375rem;
+  --chart-title-size: 1.125rem;
+  --page-title-size: clamp(1.625rem, 2.4vw, 2.25rem);
+  --page-gutter: clamp(12px, 1.35vw, 26px);
+  font-size: var(--body-size);
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image: var(--room-veil), url("./images/cardioviz-glass-atrium.png");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover, 100% 100%;
+  background-attachment: fixed;
+}
+
+[data-theme="dark"] .cv-design {
+  --frame: #284767;
+  --frame-strong: #367eb0;
+  --frame-glow: #35b7ff24;
+  --header-ink: #f0f7ff;
+  --edge-mid: #228cca;
+  --edge-peak: #9bf0ff;
+  --edge-glow: #39cfffbc;
+  --title-fill: #104062b8;
+  --title-halo: #1eaeec6b;
+  --title-rail: #45c6f3;
+  --title-rail-tail: #269ed76e;
+  --title-number: #113654;
+  --room-veil: linear-gradient(180deg, #08122173, #08122124 42%, #07102150);
+  --glass-card: #102037bb;
+  --glass-surface: #0f2039c8;
+  --note-ink: #b9cee4;
+}
+
+.cv-design .container .card {
+  background-color: var(--glass-card);
+}
+
+.cv-design .navbar {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, clamp(780px, 42vw, 1080px)) minmax(max-content, 1fr);
+  min-height: 56px;
+  height: auto;
+  padding: 7px var(--page-gutter);
+  border-bottom-color: #2d5d82;
+  background-color: #081629e8;
+}
+
+.cv-design .nav-brand { justify-self: start; }
+.cv-design .nav-utilities { justify-self: end; }
+
+.cv-design .nav-links {
+  --nav-cut: clamp(16px, 2.4vw, 34px);
+  --nav-seam: 4px;
+  display: flex;
+  gap: 0;
+  width: 100%;
+}
+
+.cv-design .nav-links .nav-link {
+  --tab-shape: polygon(0 0, 100% 0, calc(100% - var(--nav-cut)) 100%, var(--nav-cut) 100%);
+  --tab-fill: linear-gradient(180deg, #1c4268, #102742);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 0;
+  min-height: 47px;
+  padding: 0 calc(var(--nav-cut) + 4px);
+  border-radius: 0;
+  color: #c7daee;
+  background: linear-gradient(150deg, #6a9fbe, #39678b 52%, #5a8eae);
+  clip-path: var(--tab-shape);
+  box-shadow: none;
+  font-size: var(--body-size);
+  font-weight: 660;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.cv-design .nav-links .nav-link:first-child {
+  --tab-shape: polygon(var(--nav-cut) 0, 100% 0, calc(100% - var(--nav-cut)) 100%, 0 100%);
+}
+
+.cv-design .nav-links .nav-link:nth-child(even) {
+  --tab-shape: polygon(var(--nav-cut) 0, calc(100% - var(--nav-cut)) 0, 100% 100%, 0 100%);
+}
+
+.cv-design .nav-links .nav-link + .nav-link {
+  margin-inline-start: calc(var(--nav-seam) - var(--nav-cut));
+}
+
+.cv-design .nav-links .nav-link::before {
+  position: absolute;
+  z-index: -1;
+  inset: 1px 1.5px;
+  background: var(--tab-fill);
+  clip-path: var(--tab-shape);
+  content: "";
+  pointer-events: none;
+}
+
+.cv-design .nav-links .nav-link:is(:hover, :focus-visible, .active) {
+  --tab-fill: linear-gradient(180deg, #24649a, #18466d);
+  color: #fff;
+  background: #63b9ea;
+}
+
+.cv-design .nav-links .nav-link.active {
+  --tab-fill:
+    radial-gradient(ellipse at 50% -10%, #80dfff88, transparent 76%),
+    linear-gradient(180deg, #438cc6 0%, #246fae 39%, #195589 42%, #123758 100%);
+  background: linear-gradient(180deg, #c1f6ff 0%, #5899cc 55%, #76dcfa 100%);
+  font-weight: 740;
+  text-shadow: 0 1px 3px #06243d;
+}
+
+.cv-design .nav-links .nav-link.active::before {
+  box-shadow: inset 0 1px #baf3ffad, inset 0 -3px #082945a6, inset 0 0 16px #59c4ff4a;
+}
+
+.cv-design .nav-links .nav-link.active::after {
+  position: absolute;
+  inset: auto 28% 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #92eaff 23%, #dcfbff 50%, #92eaff 77%, transparent);
+  box-shadow: 0 -1px 8px #70d8ffc4;
+  pointer-events: none;
+  content: "";
+}
+
+.cv-design .nav-links .nav-link:focus-visible {
+  --tab-fill: linear-gradient(180deg, #2b73aa, #17466c);
+  background: #e0faff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cv-design .dashboard-container {
+  width: auto;
+  margin-inline: var(--page-gutter);
+  padding-top: 0;
+}
+
+.cv-design.manage-page :is(main.container, .manage-footer) {
+  width: calc(100% - 2 * var(--page-gutter));
+}
+
+.cv-design.manage-page .table-wrap :is(table, th, .badge, .btn) {
+  font-size: var(--control-size);
+}
+
+.cv-design.manage-page .table-wrap .record-updated {
+  color: var(--note-ink);
+  font-size: var(--note-size);
+}
+
+.cv-design.manage-page .table-wrap :is(th, td) {
+  padding-inline: clamp(10px, .66vw, 16px);
+}
+
+.cv-design .predict-container {
+  width: min(calc(100% - 2 * var(--page-gutter)), 2080px);
+  max-width: none;
+}
+
+.cv-design .guide-container {
+  width: min(calc(100% - 2 * var(--page-gutter)), 1480px);
+}
+
+.cv-design .guide-section :is(p, ol, ul, .guide-callout) {
+  max-inline-size: 50ic;
+  font-size: var(--body-size);
+  line-height: 1.75;
+}
+
+.cv-design .guide-section li {
+  font-size: inherit;
+  margin-bottom: 8px;
+}
+
+.cv-design .container :is(.page-subtitle, .guide-hero p, .guide-toc a, .guide-table-wrap table, .guide-table-wrap th) {
+  font-size: var(--body-size);
+}
+
+.cv-design .container :is(.page-title, .guide-hero h1) {
+  font-size: var(--page-title-size);
+  line-height: 1.2;
+}
+
+.cv-design .container :is(.guide-section h2, .result-section-heading h2, .predict-form-card h2, #sim-controls h2, .predict-layout .chart-title, #advisor h2) {
+  font-size: var(--chart-title-size);
+}
+
+.cv-design .container :is(.chart-meta, .chart-legend-note, .form-footnote, .save-record-option small, .manage-stat-card small, .derived-box .label, #sim-controls small, #advisor-context, .selection-bar, .dist-legend span, .dist-legend b, #motion-groups b, #motion-groups span) {
+  font-size: var(--note-size);
+  line-height: 1.5;
+}
+
+.cv-design .container :is(.btn, .filter-item, .form-group, input:not([type="range"], [type="checkbox"]), select, .segmented button, .save-record-option, .derived-box .val, #gauge-delta, #benefit, #sim-controls .inset, #sim-controls #habits strong, .plan-box label, .advice-list li) {
+  font-size: var(--control-size);
+}
+
+.cv-design .container :is(.btn, select) {
+  height: auto;
+  min-height: 2.4rem;
+}
+
+.cv-design .container :is(.btn-sm, .chart-actions select) {
+  min-height: 2rem;
+}
+
+.cv-design .container :is(input:not([type="range"], [type="checkbox"]), select) {
+  min-height: 2.5rem;
+}
+
+.cv-design :is(.predict-disclaimer, .predict-privacy-note, .manage-footer, .dashboard-footer) {
+  font-size: var(--note-size);
+  color: var(--note-ink);
+}
+
+.cv-design .dashboard-hero {
+  padding: 20px 1px 16px;
+  margin: 0;
+  gap: 9px 18px;
+}
+
+.cv-design .dashboard-hero h1 {
+  color: var(--header-ink);
+  font-size: var(--page-title-size);
+  font-weight: 720;
+  letter-spacing: .045em;
+  line-height: 1.22;
+}
+
+.cv-design .dashboard-hero h1::before {
+  vertical-align: .01em;
+  background: #399eda;
+  box-shadow: 0 0 13px var(--frame-glow);
+}
+
+.cv-design .dashboard-hero .btn {
+  min-height: 34px;
+  padding-block: 5px;
+}
+
+.cv-design .dashboard-filter {
+  gap: 8px 11px;
+  padding: 10px 13px 12px;
+  border: 1px solid var(--frame);
+  border-radius: 9px;
+  backdrop-filter: blur(5px);
+}
+
+.cv-design .kpi-grid {
+  gap: 10px;
+  margin: 10px 0 13px;
+}
+
+.cv-design .kpi-card {
+  padding: 8px 14px 10px;
+  border-color: var(--frame);
+  border-radius: 9px;
+  background:
+    linear-gradient(104deg, var(--frame-glow), transparent 60%),
+    var(--glass-surface);
+}
+
+.cv-design .kpi-icon {
+  top: 12px;
+}
+
+.cv-design .kpi-value {
+  margin: 0;
+  line-height: 1.24;
+}
+
+.cv-design .dashboard-container :is(.kpi-label, .kpi-sub, .filter-summary, .filter-chip) {
+  font-size: var(--note-size);
+}
+
+.cv-design .dashboard-container :is(.filter-item, .kpi-label, .kpi-sub, .filter-summary) {
+  color: var(--note-ink);
+}
+
+.cv-design .chart-index {
+  min-height: 37px;
+  margin-bottom: 10px;
+  padding: 5px 12px;
+  border: 1px solid var(--frame);
+  border-radius: 7px;
+  background: var(--glass-surface);
+}
+
+.cv-design .chart-index h2 {
+  font-size: var(--body-size);
+}
+
+.cv-design .chart-index .jump {
+  gap: 5px clamp(11px, 1.45vw, 24px);
+  font-size: var(--note-size);
+}
+
+.cv-design .dashboard-container .chart-grid {
+  gap: clamp(10px, .82vw, 18px);
+}
+
+.cv-design :is(.chart-grid, .wing-content-right) > .chart-card {
+  position: relative;
+  min-width: 0;
+  --chart-frame: var(--frame);
+  border: 1px solid var(--chart-frame);
+  border-top-color: transparent;
+  border-bottom-color: color-mix(in srgb, var(--chart-frame) 47%, transparent);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px #00112b16;
+}
+
+.cv-design :is(:is(.chart-grid, .wing-content-right) > .chart-card, .kpi-card)::before,
+.cv-design :is(:is(.chart-grid, .wing-content-right) > .chart-card, .kpi-card)::after {
+  position: absolute;
+  z-index: 1;
+  width: 2px;
+  height: 50%;
+  border-radius: 2px;
+  background: linear-gradient(
+    var(--edge-direction),
+    var(--edge-mid) 0%,
+    var(--edge-peak) 29%,
+    var(--edge-mid) 64%,
+    transparent 100%
+  );
+  filter: drop-shadow(0 0 4px var(--edge-glow));
+  pointer-events: none;
+  content: "";
+}
+
+.cv-design :is(:is(.chart-grid, .wing-content-right) > .chart-card, .kpi-card)::before {
+  --edge-direction: to bottom;
+  inset: 6px auto auto -1px;
+}
+
+.cv-design :is(:is(.chart-grid, .wing-content-right) > .chart-card, .kpi-card)::after {
+  --edge-direction: to top;
+  inset: auto -1px 6px auto;
+}
+
+.cv-design .kpi-card::before { left: 0; }
+.cv-design .kpi-card::after {
+  right: 0;
+  opacity: 1;
+}
+
+.cv-design .chart-grid > #terrain {
+  grid-area: main;
+  border-color: transparent;
+  background:
+    radial-gradient(ellipse 79% 73% at 50% 52%, var(--glass-card) 54%, transparent 100%),
+    radial-gradient(ellipse 62% 47% at 50% 65%, var(--frame-glow), transparent);
+  box-shadow: none;
+}
+
+.cv-design .chart-grid > #terrain::before,
+.cv-design .chart-grid > #terrain::after {
+  content: none;
+}
+
+.cv-design .terrain-optical-frame {
+  position: absolute;
+  inset: 0;
+  width: min(100%, 168dvh);
+  height: 100%;
+  margin-inline: auto;
+  opacity: .88;
+  pointer-events: none;
+}
+
+[data-theme="light"] .cv-design .terrain-optical-frame {
+  opacity: .62;
+}
+
+/* Spread the arcs to the plot edges. Soften only the glass behind the vertical color key. */
+@media (min-width: 811px) {
+  .cv-design .terrain-optical-frame {
+    width: min(100%, 190dvh);
+    mask-image: radial-gradient(ellipse 30px 42% at calc(100% - 44px) 50%, #0005 4%, #000a 54%, #000 100%);
+  }
+}
+
+/* Give the decorative shell extra breathing room without changing the plot or controls. */
+@media (min-width: 1181px) {
+  .cv-design #chart-terrain {
+    --terrain-shell-bleed-x: clamp(48px, 4.2vw, 104px);
+    --terrain-shell-bleed-y: clamp(78px, 11vh, 118px);
+    overflow-clip-margin: 38px;
+  }
+
+  .cv-design .terrain-optical-frame {
+    inset-block: calc(var(--terrain-shell-bleed-y) / -2) auto;
+    inset-inline: 50% auto;
+    width: min(calc(100% + var(--terrain-shell-bleed-x)), 204dvh);
+    height: calc(100% + var(--terrain-shell-bleed-y));
+    margin-inline: 0;
+    transform: translateX(-50%);
+    mask-image: radial-gradient(
+      ellipse 32px 40% at calc(100% - 44px - var(--terrain-shell-bleed-x) / 2) 50%,
+      #0005 4%, #000a 54%, #000 100%
+    );
+  }
+
+  .cv-design .chart-fullscreen-panel #chart-terrain {
+    --terrain-shell-bleed-x: clamp(32px, 2.6vw, 74px);
+    --terrain-shell-bleed-y: clamp(50px, 7vh, 84px);
+  }
+}
+
+@media (max-width: 540px) {
+  .cv-design .terrain-optical-frame {
+    opacity: .62;
+  }
+  [data-theme="light"] .cv-design .terrain-optical-frame {
+    opacity: .43;
+  }
+}
+
+.cv-design .chart-fullscreen-toggle {
+  gap: .35rem;
+  white-space: nowrap;
+}
+
+.cv-design .chart-fullscreen-toggle::before {
+  content: "⛶";
+  color: var(--blue);
+  font-family: "Segoe UI Symbol", sans-serif;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+body:has(.chart-fullscreen-dialog[open]) {
+  overflow: hidden;
+}
+
+.cv-design .chart-fullscreen-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.cv-design .chart-fullscreen-panel {
+  --chart-title-size: clamp(21px, 2.2vw, 36px);
+  --note-size: clamp(16px, 1.5vw, 23px);
+  --control-size: clamp(15px, 1.35vw, 20px);
+  width: 100%;
+  height: 100%;
+  padding: clamp(8px, 1.4vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(ellipse 85% 70% at 50% 22%, var(--frame-glow), transparent),
+    var(--bg);
+}
+
+.cv-design .chart-fullscreen-panel > .chart-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: clamp(12px, 1.5vw, 26px);
+  border-color: var(--frame);
+}
+
+.cv-design .chart-fullscreen-panel > :is(#terrain, #explore, #distribution, #bubble, #radar, #flow, #motion) > .chart-box,
+.cv-design .chart-fullscreen-panel > #matrix > .wing-content-left > .chart-box {
+  flex: 1 0 auto;
+  min-height: clamp(340px, 49dvh, 660px);
+  height: auto;
+}
+
+.cv-design .chart-fullscreen-panel .chart-fullscreen-toggle {
+  border-color: var(--frame-strong);
+  background: var(--tint);
+}
+
+.cv-design .chart-fullscreen-panel :is(.chart-number, .btn, select, .filter-item, .player b, #age-ticks, .risk-levels > span) {
+  font-size: var(--control-size);
+}
+
+.cv-design .chart-fullscreen-panel :is(.risk-scale, .risk-compare-title, .risk-compare-card, .dist-legend span, .dist-legend b,
+  #motion-groups span, #motion-groups b, .plot-tip, #bar-empty) {
+  font-size: var(--note-size);
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-header .chart-heading-copy {
+  --title-cut: 1.5rem;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  gap: .5rem;
+  align-items: center;
+  padding: .25rem calc(var(--title-cut) + .65rem) .25rem .35rem;
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-heading-copy > div {
+  display: block;
+  min-width: 0;
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-header .chart-actions {
+  margin-inline-start: auto;
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-heading-copy::before,
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-heading-copy::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-heading-copy::before {
+  background:
+    radial-gradient(ellipse at 12% 0, var(--title-halo), transparent 68%),
+    linear-gradient(105deg, var(--title-fill), var(--glass-surface));
+  clip-path: polygon(
+    0 0, calc(100% - var(--title-cut)) 0, 100% 100%,
+    9px 100%, 0 calc(100% - 9px)
+  );
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-heading-copy::after {
+  background: linear-gradient(90deg, var(--title-rail), var(--title-rail-tail));
+  clip-path: polygon(
+    0 0, calc(100% - var(--title-cut)) 0, 100% 100%, 9px 100%, 0 calc(100% - 9px),
+    0 0, 1px 1px, 1px calc(100% - 9px), 9px calc(100% - 1px),
+    calc(100% - 2px) calc(100% - 1px), calc(100% - var(--title-cut) - 1px) 1px, 1px 1px
+  );
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-number {
+  color: var(--header-ink);
+  background: var(--title-number);
+  border: 1px solid var(--title-rail-tail);
+  border-radius: 5px;
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) .chart-title {
+  font-size: var(--chart-title-size);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.cv-design :is(.chart-card, .wing-content-left) > :is(.chart-description, #explore-count) {
+  margin: 6px 0 8px;
+  padding: 3px 8px;
+  border-inline-start: 2px solid var(--title-rail-tail);
+  background: linear-gradient(90deg, var(--frame-glow), transparent 82%);
+  color: var(--note-ink);
+  font-size: var(--note-size);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) :is(.chart-footnote, #matrix .heatmap-static-legend) {
+  color: var(--note-ink);
+  font-size: var(--note-size);
+  line-height: 1.55;
+}
+
+.cv-design :is(.chart-grid, .chart-fullscreen-dialog) #terrain-info {
+  gap: 5px 18px;
+  padding: 7px 10px 2px;
+  border-top: 1px solid var(--frame);
+}
+
+.cv-design #terrain-info span {
+  white-space: normal;
+}
+
+.cv-design .chart-title-word {
+  white-space: nowrap;
+}
+
+.cv-design .chart-grid > #matrix { grid-area: heat; }
+.cv-design .chart-grid #bubble { grid-area: bubble; }
+.cv-design .chart-grid #radar { grid-area: radar; }
+.cv-design .chart-grid > #distribution { grid-area: dist; }
+.cv-design .chart-grid > #explore { grid-area: explore; }
+.cv-design .chart-grid > #flow { grid-area: flow; }
+.cv-design .chart-grid > #motion { grid-area: motion; }
+
+.cv-design #explore .explorer-controls {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cv-design #explore .explorer-controls button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.cv-design .chart-grid > #flow {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-design .chart-grid > #flow .chart-box {
+  flex: 1;
+  min-height: 370px;
+}
+
+@media (min-width: 1181px) {
+  .cv-design .dashboard-container .chart-grid {
+    column-gap: clamp(17px, 1.25vw, 34px);
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.36fr) minmax(0, 1.36fr) minmax(0, 1.45fr);
+    grid-template-areas:
+      "heat main main bubble"
+      "heat main main radar"
+      "explore explore explore explore"
+      "dist dist dist dist"
+      "motion motion flow flow";
+  }
+
+  .cv-design :is(.chart-grid, .wing-content-right) > :is(#matrix, #bubble, #radar) {
+    padding: 12px 13px;
+  }
+
+  .cv-design :is(.chart-grid, .wing-content-right) > :is(#matrix, #bubble, #radar) .chart-number {
+    min-width: 27px;
+    height: 27px;
+    font-size: 11px;
+  }
+
+  .cv-design .chart-grid > #terrain #chart-terrain {
+    height: auto;
+    flex: 1;
+    min-height: 390px;
+  }
+
+  .cv-design .chart-grid > #matrix #chart-heatmap {
+    min-height: 320px;
+  }
+
+  .cv-design .chart-grid #bubble #chart-bubble { height: clamp(205px, 17vw, 280px); }
+  .cv-design .chart-grid #radar #chart-radar { height: clamp(245px, 16vw, 275px); }
+}
+
+@media (min-width: 1721px) {
+  .cv-design {
+    --body-size: 1.125rem;
+    --note-size: 1.0625rem;
+    --control-size: 1.0625rem;
+    --chart-title-size: 1.4375rem;
+    --page-title-size: 2.5rem;
+  }
+
+  .cv-design .chart-grid #bubble #chart-bubble { height: clamp(280px, 25vh, 340px); }
+  .cv-design .chart-grid #radar #chart-radar { height: clamp(275px, 23vh, 320px); }
+  .cv-design .guide-layout { grid-template-columns: 240px minmax(0, 1fr); }
+}
+
+@media (min-width: 811px) and (max-width: 1180px) {
+  .cv-design .dashboard-container .chart-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "main main main main main main"
+      "heat heat bubble bubble radar radar"
+      "explore explore explore explore explore explore"
+      "dist dist dist dist dist dist"
+      "motion motion motion flow flow flow";
+  }
+}
+
+@media (max-width: 960px) {
+  html:has(.cv-design) { scroll-padding-top: 120px; }
+
+  .cv-design .navbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 7px;
+  }
+
+  .cv-design .nav-links {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 540px) {
+  .cv-design { background-size: cover; }
+  .cv-design .navbar { padding-inline: 10px; }
+  .cv-design .nav-links {
+    --nav-cut: 9px;
+    --nav-seam: 2px;
+  }
+
+  .cv-design .nav-links .nav-link {
+    min-height: 38px;
+    padding-inline: calc(var(--nav-cut) + 2px);
+    font-size: clamp(11px, 3.25vw, 14px);
+  }
+
+  .cv-design.manage-page .table-wrap :is(th, td):last-child { position: static; }
+}
+
+@media (max-width: 810px) {
+  .cv-design .dashboard-container .chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "main" "heat" "bubble" "radar" "explore" "dist" "motion" "flow";
+  }
+
+  .cv-design #explore .explorer-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Dark preview only: a lit rear wall, receding floor, and quiet foreground glass. */
+[data-theme="dark"] .cv-design {
+  --room-asset: url("./images/cardioviz-depth-room.svg?v=haze-2");
+  --wing-asset: url("./images/cardioviz-integrated-wing.svg?v=1");
+  --room-veil: radial-gradient(ellipse 105% 85% at 50% 57%, transparent 46%, #081a3070 100%);
+  --glass-card: #112944dc;
+  --glass-surface: #142e4adc;
+  --frame: #40617d;
+  --frame-glow: #5bcaf533;
+  --note-ink: #c3d8ec;
+  --depth-glass: linear-gradient(151deg, #6eafdc34 0%, #42739f24 21%, #0b1d3227 52%, #22476035 81%, #83cde020 100%);
+  --depth-bevel: inset 0 1px #a7daf62f, inset 1px 0 #acd9ff10, inset 0 -1px #020f2099;
+  background-color: #142842;
+  background-image: var(--room-veil), var(--room-asset);
+  background-position: center;
+  background-size: cover;
+}
+
+[data-theme="dark"] .cv-design .navbar {
+  background: linear-gradient(105deg, #163751f5, #0d2540f5 44%, #142d49f7 77%, #214666f5);
+  border-bottom-color: #76bded53;
+  box-shadow: inset 0 1px #b0e2fd16, 0 6px 31px #050f2871;
+}
+
+[data-theme="dark"] .cv-design .dashboard-hero h1 {
+  text-shadow: 0 2px 13px #061932a1;
+}
+
+[data-theme="dark"] .cv-design :is(.dashboard-filter, .kpi-card, .chart-index) {
+  background: var(--depth-glass), var(--glass-surface);
+  box-shadow: var(--depth-bevel), 0 6px 16px #071b3657;
+}
+
+[data-theme="dark"] .cv-design :is(.chart-grid, .wing-content-right) > .chart-card:not(#terrain),
+[data-theme="dark"] .cv-design:is(.manage-page, .predict-page, .guide-page) .container .card {
+  background-image: var(--depth-glass);
+  border-top-color: #9bdbfa24;
+  box-shadow: var(--depth-bevel), 0 12px 25px #06192e6b, 0 2px 5px #06192e5c;
+}
+
+[data-theme="dark"] .cv-design .chart-grid > #terrain {
+  background:
+    radial-gradient(ellipse 74% 69% at 50% 48%, #0d223fe0 23%, #122a47ba 64%, #1934523b 94%, transparent 100%),
+    radial-gradient(ellipse 60% 43% at 50% 69%, #3683a935, transparent 97%);
+}
+
+[data-theme="dark"] .cv-design .chart-fullscreen-panel {
+  background:
+    radial-gradient(ellipse 72% 78% at 50% 49%, #11284575 2%, #0b1c34bf 100%),
+    var(--room-asset) center / cover no-repeat,
+    #112842;
+}
+
+[data-theme="dark"] .cv-design .chart-fullscreen-panel > .chart-card {
+  background: var(--depth-glass), #102741e6;
+  box-shadow: var(--depth-bevel), 0 12px 30px #07152a66;
+}
+
+/* Dark dashboard: a perspective chamber behind the data, never an input layer. */
+[data-theme="dark"] .cv-design.dashboard-page {
+  background-image:
+    var(--room-veil),
+    url("./images/cardioviz-stage-ambient.svg?v=1"),
+    var(--room-asset);
+}
+
+[data-theme="dark"] .cv-design #chart-terrain::before {
+  position: absolute;
+  inset: 0;
+  width: min(100%, 179dvh);
+  margin-inline: auto;
+  background: url("./images/cardioviz-risk-stage.svg?v=3") center / 100% 100% no-repeat;
+  opacity: .88;
+  pointer-events: none;
+  content: "";
+}
+
+@media (max-width: 810px) {
+  [data-theme="dark"] .cv-design #chart-terrain::before {
+    opacity: .69;
+  }
+}
+
+/* The wing is the side panel itself; on narrow views each card resumes its original styling. */
+.cv-design .chart-wing-right {
+  display: contents;
+}
+
+@media (min-width: 1181px) {
+  [data-theme] .cv-design.dashboard-page .chart-index {
+    margin-bottom: 64px;
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-grid > #explore {
+    margin-top: 38px;
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-wing-right {
+    display: grid;
+    grid-column: 4 / 5;
+    grid-row: 1 / 3;
+    grid-template-rows: 1fr 1fr;
+    grid-template-rows: subgrid;
+    min-width: 0;
+    position: relative;
+    isolation: isolate;
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-grid > .chart-wing-left {
+    position: relative;
+    isolation: isolate;
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-grid > #matrix,
+  [data-theme] .cv-design.dashboard-page .wing-content-right > :is(#bubble, #radar) {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  [data-theme] .cv-design.dashboard-page .wing-content-right > :is(#bubble, #radar) {
+    grid-area: auto;
+  }
+
+  [data-theme] .cv-design.dashboard-page .wing-content-right > .chart-card::before,
+  [data-theme] .cv-design.dashboard-page .wing-content-right > .chart-card::after,
+  [data-theme] .cv-design.dashboard-page .chart-grid > .chart-wing-left::after {
+    content: none;
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-grid > .chart-wing-left::before,
+  [data-theme] .cv-design.dashboard-page .chart-wing-right::before {
+    position: absolute;
+    inset: -54px 0 -42px;
+    z-index: -1;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    margin: 0;
+    background: var(--wing-asset) center / 100% 100% no-repeat;
+    filter: none;
+    opacity: 1;
+    pointer-events: none;
+    content: "";
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-wing-right::before {
+    transform: scaleX(-1);
+  }
+}
+
+/* Each side uses one projective surface for all readable and interactive contents. */
+.cv-design .wing-content {
+  display: contents;
+}
+
+@media (min-width: 1181px) {
+  [data-theme] .cv-design.dashboard-page .chart-grid > .chart-wing-left > .wing-content-left,
+  [data-theme] .cv-design.dashboard-page .chart-wing-right > .wing-content-right {
+    --wing-angle: 12deg;
+    min-width: 0;
+    transform-origin: 50% 50%;
+    transform: perspective(clamp(1000px, 53vw, 1400px)) rotateY(var(--wing-angle)) scale(.94);
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-grid > .chart-wing-left > .wing-content-left {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  [data-theme] .cv-design.dashboard-page .chart-wing-right > .wing-content-right {
+    --wing-angle: -12deg;
+    display: grid;
+    grid-row: 1 / -1;
+    grid-column: 1 / -1;
+    grid-template-rows: 1fr 1fr;
+    grid-template-rows: subgrid;
+  }
+}
+
+/* Bevel highlights are paint on the card edges. They create no layer or layout. */
+@media screen {
+  [data-theme="dark"] .cv-design.dashboard-page
+  :is(.chart-grid, .chart-fullscreen-panel) > :is(#distribution, #explore, #flow, #motion),
+  [data-theme="dark"] .cv-design.manage-page
+  :is(main.container > section.card, .manage-stats-grid > .manage-stat-card),
+  [data-theme="dark"] .cv-design.predict-page .predict-layout
+  :is(.predict-form-card, .result-overview-card, #contribution-card, #profile-card, #sim-controls, #advisor),
+  [data-theme="dark"] .cv-design.guide-page
+  :is(.guide-toc.card, .guide-content > .guide-section.card) {
+    --lower-edge-inset: clamp(8px, 1.25%, 20px);
+    background-image:
+      linear-gradient(90deg, transparent, #4a9fd2aa 6%, #90daffe9 23%, #4b89bca9 51%, #7ecbface 74%, #5ba8ddae 94%, transparent),
+      linear-gradient(90deg, transparent, #428fc3a2 6%, #78bdebcb 23%, #4b83b0a3 48%, #79c9f8dc 79%, #4e9ac4a1 94%, transparent),
+      radial-gradient(ellipse 72% 100% at 46% 0%, #5bb3ed44, #3a82be24 47%, transparent 90%),
+      radial-gradient(ellipse 70% 100% at 64% 100%, #60baf143, #3272a51c 51%, transparent 92%),
+      var(--depth-glass);
+    background-position: center top, center bottom, center top, center bottom, center;
+    background-size:
+      calc(100% - var(--lower-edge-inset) * 2) var(--edge-strip-weight, 2px),
+      calc(100% - var(--lower-edge-inset) * 2) var(--edge-strip-weight, 2px),
+      calc(100% - var(--lower-edge-inset)) var(--edge-top-glow, 10px),
+      calc(100% - var(--lower-edge-inset)) var(--edge-bottom-glow, 9px),
+      100% 100%;
+    background-repeat: no-repeat;
+  }
+
+  [data-theme="dark"] .cv-design.manage-page .manage-stats-grid > .manage-stat-card,
+  [data-theme="dark"] .cv-design.guide-page .guide-toc.card {
+    --edge-strip-weight: 1px;
+    --edge-top-glow: 6px;
+    --edge-bottom-glow: 5px;
+  }
+}
+
+/* Make use of the explorer's full-width row without changing its controls. */
+@media (min-width: 1000px) {
+  .cv-design .chart-grid > #explore .explorer-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  }
+
+  .cv-design .chart-grid > #explore .explorer-controls button {
+    grid-column: auto;
+    align-self: end;
+  }
+
+  .cv-design .chart-grid > #explore #chart-explorer {
+    height: clamp(410px, 24vw, 510px);
+  }
+}
+
+/* Keep the four group annotations legible in the shared row on medium windows. */
+@media (min-width: 811px) and (max-width: 1420px) {
+  .cv-design .chart-grid > #motion #motion-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Keep the 3D chart description and population control readable. */
+.cv-design #terrain .chart-description {
+  justify-content: flex-start;
+  font-weight: 580;
+}
+.cv-design .chart-fullscreen-dialog[open] #density-definition {
+  font-size: clamp(13px, 1.15vw, 16px);
+}
+@media (max-width: 540px) {
+  .cv-design #terrain .chart-description { line-height: 1.45; }
+}
+
+.cv-design .chart-meta-unit { display: inline-block; white-space: nowrap; margin-inline-end: .5em; }
+.cv-design #density-definition { font-size: var(--note-size); }
+
+
+/* Light-tech glass: the same board geometry, with a daylight room and readable cobalt ink. */
+[data-theme="light"] .cv-design {
+  --bg: #eaf2f9;
+  --panel: #fcfeff;
+  --soft: #edf5fb;
+  --text: #132f49;
+  --mute: #425e76;
+  --line: #bdcedd;
+  --frame: #a8c7df;
+  --frame-strong: #508db7;
+  --frame-glow: #2b9bd31d;
+  --header-ink: #183a56;
+  --note-ink: #38566e;
+  --title-halo: #bce8f6;
+  --title-fill: #e1f1fb;
+  --title-rail: #16769f;
+  --title-rail-tail: #78aeca;
+  --title-number: #d7ebf7;
+  --room-asset: url("./images/cardioviz-depth-room-light.svg?v=1");
+  --wing-asset: url("./images/cardioviz-integrated-wing-light.svg?v=1");
+  --room-veil: radial-gradient(ellipse 105% 85% at 50% 57%, #f8fcff12 42%, #d9eaf54d 100%);
+  --glass-card: #f9fcfff2;
+  --glass-surface: #f0f8fdf2;
+  --depth-glass: linear-gradient(151deg, #ffffff8a 0%, #d5eaf63d 23%, #f9fcff0e 55%, #bad9ed37 100%);
+  --depth-bevel: inset 0 1px #fff, inset 1px 0 #fff8, inset 0 -1px #8ab5d53b;
+  background-color: #eaf2f9;
+  background-image: var(--room-veil), var(--room-asset);
+  background-position: center;
+  background-size: cover;
+}
+
+[data-theme="light"] .cv-design.dashboard-page {
+  background-image: var(--room-veil), url("./images/cardioviz-stage-ambient-light.svg?v=1"), var(--room-asset);
+}
+[data-theme="light"] .cv-design .navbar {
+  background: linear-gradient(105deg, #f8fcfff5, #e3eff9f5 44%, #eaf5fdf7 77%, #dcecf8f5);
+  color: #173853;
+  border-bottom-color: #91b8d5;
+  box-shadow: inset 0 1px #fff, 0 5px 20px #426b8a24;
+}
+[data-theme="light"] .cv-design .nav-brand-copy small,
+[data-theme="light"] .cv-design .ws-status { color: #426078; }
+[data-theme="light"] .cv-design #theme-switch {
+  border-color: #a2bdcf;
+  background: #f5faff;
+  color: #294b66;
+}
+[data-theme="light"] .cv-design .nav-links .nav-link {
+  --tab-fill: linear-gradient(180deg, #fbfdff, #cfe3f3);
+  color: #21435f;
+  background: linear-gradient(150deg, #9dc1d9, #86abc9 52%, #a1c5e0);
+}
+[data-theme="light"] .cv-design .nav-links .nav-link:is(:hover,:focus-visible) {
+  --tab-fill: linear-gradient(180deg, #e6f7ff, #b9dcef);
+  color: #103e61;
+  background: #5399c4;
+}
+[data-theme="light"] .cv-design .nav-links .nav-link.active {
+  --tab-fill: radial-gradient(ellipse at 50% -10%, #b4e7ff7a, transparent 74%),
+    linear-gradient(180deg, #538db7, #246da2 42%, #205e91 43%, #154873 100%);
+  background: linear-gradient(180deg, #7ec2e6, #386e95 57%, #a5d9f4);
+  color: #fff;
+  text-shadow: 0 1px 2px #123f61;
+}
+[data-theme="light"] .cv-design .nav-links .nav-link.active::before {
+  box-shadow: inset 0 1px #e6f9ffcc, inset 0 -2px #184b7455, inset 0 0 12px #c7ebff37;
+}
+[data-theme="light"] .cv-design .nav-links .nav-link.active::after {
+  background: linear-gradient(90deg, transparent, #a7e4ff 20%, #e7fcff 50%, #a7e4ff 80%, transparent);
+  box-shadow: 0 -1px 8px #79c6f36c;
+}
+
+[data-theme="light"] .cv-design :is(.dashboard-filter, .kpi-card, .chart-index, .manage-stat-card) {
+  background: var(--depth-glass), var(--glass-surface);
+  border-color: var(--frame);
+  box-shadow: var(--depth-bevel), 0 5px 16px #3a6a8d1b;
+}
+[data-theme="light"] .cv-design :is(.chart-grid, .wing-content-right) > .chart-card:not(#terrain),
+[data-theme="light"] .cv-design:is(.manage-page, .predict-page, .guide-page) .container .card {
+  background-image: var(--depth-glass);
+  border-color: var(--frame);
+  box-shadow: var(--depth-bevel), 0 8px 24px #345c7b19, 0 2px 5px #567d9e12;
+}
+[data-theme="light"] .cv-design .chart-grid > #terrain {
+  background:
+    radial-gradient(ellipse 74% 69% at 50% 48%, #fafdffef 23%, #eff7fcd9 64%, #d4e8f63b 94%, transparent 100%),
+    radial-gradient(ellipse 60% 43% at 50% 69%, #76b3db35, transparent 97%);
+}
+[data-theme="light"] .cv-design #chart-terrain::before {
+  position: absolute;
+  inset: 0;
+  width: min(100%, 179dvh);
+  margin-inline: auto;
+  background: url("./images/cardioviz-risk-stage-light.svg?v=1") center / 100% 100% no-repeat;
+  opacity: .78;
+  pointer-events: none;
+  content: "";
+}
+[data-theme="light"] .cv-design .chart-fullscreen-panel {
+  background:
+    radial-gradient(ellipse 72% 78% at 50% 49%, #fbfdff75 2%, #dcecf4c4 100%),
+    var(--room-asset) center / cover no-repeat,
+    #eaf4fb;
+}
+[data-theme="light"] .cv-design .chart-fullscreen-panel > .chart-card {
+  background: var(--depth-glass), #f9fcfff2;
+  box-shadow: var(--depth-bevel), 0 12px 30px #426d8a24;
+}
+[data-theme="light"] .cv-design .plot-tip {
+  color: #17354e;
+  background: #fbfefff5;
+  border-color: #80aac5;
+  box-shadow: 0 8px 24px #305d7b2e;
+}
+[data-theme="light"] .cv-design .risk-scale,
+[data-theme="light"] .cv-design .risk-levels > span { color: var(--note-ink); }
+[data-theme="light"] .cv-design #risk-palette { border-color: #817f8b; }
+
+/* Keep exactly the same wing surface and transform in daylight, without a rectangular underlay. */
+@media (min-width: 1181px) {
+  [data-theme="light"] .cv-design.dashboard-page .chart-grid > #matrix,
+  [data-theme="light"] .cv-design.dashboard-page .wing-content-right > :is(#bubble,#radar) {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+@media (max-width: 810px) {
+  [data-theme="light"] .cv-design #chart-terrain::before { opacity: .64; }
+}
+
+/* Light edge highlights: thin cobalt rails, not white-on-white or large blue neon patches. */
+@media screen {
+  [data-theme="light"] .cv-design.dashboard-page
+  :is(.chart-grid, .chart-fullscreen-panel) > :is(#distribution, #explore, #flow, #motion),
+  [data-theme="light"] .cv-design.manage-page
+  :is(main.container > section.card, .manage-stats-grid > .manage-stat-card),
+  [data-theme="light"] .cv-design.predict-page .predict-layout
+  :is(.predict-form-card, .result-overview-card, #contribution-card, #profile-card, #sim-controls, #advisor),
+  [data-theme="light"] .cv-design.guide-page
+  :is(.guide-toc.card, .guide-content > .guide-section.card) {
+    --lower-edge-inset: clamp(8px, 1.25%, 20px);
+    background-image:
+      linear-gradient(90deg, transparent, #57a4ca99 6%, #39a5d6 23%, #80b9d79c 51%, #2e8fbe 74%, #88b4d290 94%, transparent),
+      linear-gradient(90deg, transparent, #7baecf88 6%, #3c9ac8bb 23%, #8bb8d19c 48%, #399bc7c5 79%, #7caeca85 94%, transparent),
+      radial-gradient(ellipse 72% 100% at 46% 0%, #67bee83b, transparent 86%),
+      radial-gradient(ellipse 70% 100% at 64% 100%, #74b8de2c, transparent 92%),
+      var(--depth-glass);
+    background-position: center top, center bottom, center top, center bottom, center;
+    background-size:
+      calc(100% - var(--lower-edge-inset) * 2) var(--edge-strip-weight, 2px),
+      calc(100% - var(--lower-edge-inset) * 2) var(--edge-strip-weight, 2px),
+      calc(100% - var(--lower-edge-inset)) var(--edge-top-glow, 10px),
+      calc(100% - var(--lower-edge-inset)) var(--edge-bottom-glow, 9px),
+      100% 100%;
+    background-repeat: no-repeat;
+  }
+  [data-theme="light"] .cv-design.manage-page .manage-stats-grid > .manage-stat-card,
+  [data-theme="light"] .cv-design.guide-page .guide-toc.card {
+    --edge-strip-weight: 1px;
+    --edge-top-glow: 6px;
+    --edge-bottom-glow: 5px;
+  }
+}
+
+/* High-impact numbers and warning badges remain legible on pale glass. */
+[data-theme="light"] .cv-design {
+  --blue: #126da6;
+  --red: #b52f47;
+}
+[data-theme="light"] .cv-design .manage-stat-card:nth-child(4),
+[data-theme="light"] .cv-design .kpi-card:nth-child(4) {
+  --tone: #6954af;
+}
+[data-theme="light"] .cv-design .badge-warn {
+  color: #855a0c;
+}

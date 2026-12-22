@@ -13,10 +13,11 @@ try {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f3f7fc" />
   <title>使用指南 - CardioViz</title>
-  <link rel="stylesheet" href="css/style.css?v=3.8.0" />
+  <link rel="stylesheet" href="css/style.css?v=3.8.0-design.1" />
 
+<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-light.1"/>
 </head>
-<body class="guide-page">
+<body class="guide-page cv-design">
   <nav class="navbar" aria-label="主导航">
     <a class="nav-brand" href="index.html" aria-label="CardioViz 首页">
       <span class="nav-brand-mark" aria-hidden="true">
@@ -41,12 +42,12 @@ try {
       <aside class="card guide-toc"><strong>本页目录</strong><a href="#start">01 · 启动系统</a><a href="#overview">02 · 页面功能</a><a href="#fields">03 · 数据字段</a><a href="#charts">04 · 图表交互</a><a href="#prediction">05 · 风险预测</a><a href="#records">06 · 数据管理</a><a href="#faq">07 · 常见问题</a></aside>
       <article class="guide-content">
         <section class="card guide-section" id="start"><span class="guide-step">01 / QUICK START</span><h2>启动系统</h2><ol><li>使用组员的 V2 后端时，将新版 frontend 放在 backend 的同一层。</li><li>使用已配置依赖的 Python 环境执行 <code>python backend/run_app.py</code>。完整联调包可运行 <code>启动系统.cmd</code>。</li><li>使用程序自动打开的本地地址。默认端口占用时会尝试其他端口。</li><li>确认右上角已连接，并等待大屏加载。旧版 EXE 不包含新版模拟、顾问和 PDF 接口。</li></ol><div class="guide-callout">当前前端会在由 FastAPI 同源托管时自动使用同源 API；本地文件或 5500 端口开发预览默认请求 http://127.0.0.1:8000。</div></section>
-        <section class="card guide-section" id="overview"><span class="guide-step">02 / MODULES</span><h2>页面功能</h2><div class="guide-module"><h3>数据总览</h3><p>先对照 3D 聚合柱状图与患病率矩阵，再用自定义探索、分布对比、体型气泡、雷达图和桑基图分析不同人群，最后播放生活方式演进轨迹。</p></div><div class="guide-module"><h3>风险预测</h3><p>录入个人健康特征，调用后台模型获得风险概率、衍生指标、SHAP 特征贡献及辅助建议。</p></div><div class="guide-module"><h3>数据管理</h3><p>查询、分页、新增、编辑、删除患者记录，并通过 CSV 文件批量导入或导出。</p></div></section>
+        <section class="card guide-section" id="overview"><span class="guide-step">02 / MODULES</span><h2>页面功能</h2><div class="guide-module"><h3>数据总览</h3><p>按年龄和 BMI 查看人群规模与平均模型风险分，用患病率矩阵比较不同年龄和血压分级的实测患病比例。还可用自定义探索、分布对比、体型气泡、雷达图和桑基图分析人群，播放生活方式演进轨迹。</p></div><div class="guide-module"><h3>风险预测</h3><p>录入个人健康特征，调用后台模型获得风险概率、衍生指标、SHAP 特征贡献及辅助建议。</p></div><div class="guide-module"><h3>数据管理</h3><p>查询、分页、新增、编辑、删除患者记录，并通过 CSV 文件批量导入或导出。</p></div></section>
         <section class="card guide-section" id="fields"><span class="guide-step">03 / DATA DICTIONARY</span><h2>数据字段说明</h2><div class="guide-table-wrap"><table><thead><tr><th>字段</th><th>含义</th><th>说明</th></tr></thead><tbody><tr><td>age / age_years</td><td>年龄</td><td>岁</td></tr><tr><td>gender</td><td>性别</td><td>1 女性，2 男性</td></tr><tr><td>height / weight</td><td>身高 / 体重</td><td>cm / kg</td></tr><tr><td>ap_hi / ap_lo</td><td>收缩压 / 舒张压</td><td>mmHg</td></tr><tr><td>cholesterol</td><td>胆固醇等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>gluc</td><td>血糖等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>smoke / alco / active</td><td>吸烟 / 饮酒 / 运动</td><td>0 否，1 是</td></tr><tr><td>cardio</td><td>实际患病标签</td><td>0 未患病，1 患病</td></tr></tbody></table></div></section>
         <section class="card guide-section" id="charts"><span class="guide-step">04 / INTERACTION</span><h2>图表交互操作</h2><ul>
-<li>全局筛选：选择性别、年龄段、血压、胆固醇、吸烟史和患病状态，点击“应用筛选”。</li>
-<li>01 3D 生理风险聚合柱状图展示四维数据。X 轴是年龄段，Y 轴按收缩压划分为 &lt;120、120–139、140–159、160–179 和 ≥180 mmHg 五档。Z 轴表示组内血糖偏高占比。把血糖等级为偏高（2）和很高（3）的人数相加，再除以组内血糖等级有效的人数。柱体颜色从蓝色经黄色到红色，表示平均模型风险分（0–100 分）。悬停可查看两档人数和总样本数。空格表示没有有效样本，0% 的格子会保留底面。</li>
-<li>图 01 默认统计大屏筛选范围内的全部样本。下方可改为按胆固醇或 BMI 筛选，滑动或播放以切换子集。按胆固醇查看时，图内选项替代顶部胆固醇条件，其余条件不变。按 BMI 查看时保留所有顶部条件，分界值为 18.5、24、28 kg/m²。Z 轴从零起，在同一组对比中保持相同刻度。桌面端可放大查看，按 Esc 还原。拖动旋转，滚轮缩放，双击复位。图 02 按综合血压分级统计心血管患病率。</li>
+<li>全局筛选可组合性别、年龄段、综合血压分级、收缩压区间、胆固醇、吸烟史和患病状态。设置后点击“应用筛选”。</li>
+<li>01 脉压差 × BMI 风险分布含 7 × 8 个区间。脉压差由收缩压减舒张压得到，BMI 显示 18 至不足 38。柱高是平均模型评分（0–100 分），柱色是样本患病率（0–100%）。无样本格留空，少于 30 人的格子用窄淡柱标记。</li>
+<li>图下可切换胆固醇等级。悬停显示样本数、患病数、平均评分、样本患病率以及评分减患病率的差值。这些是当前数据的组内对照。点击柱体可以按脉压差、BMI 和当前胆固醇档位联动筛选。“定位典型对照格”会锁定脉压差 35 至不足 45 mmHg、BMI 25.5 至不足 28 的位置，并列显示三档统计。每张图右上可全屏查看。</li>
 <li>02 热力矩阵按年龄段和综合血压分级显示患病率。蓝色至珊瑚红对应 0% 至 100%，灰格无样本。点击有效色块可联动筛选。</li>
 <li>03 自定义探索可切换 X、Y 轴、颜色和点大小，点击抽样散点按患病状态筛选。</li>
 <li>04 分布对比按全部筛选记录计算。四组分裂小提琴图左青右红，对比未患病与患病人群。每项指标两侧用相同带宽估计组内密度，白点是中位数，箱体是第 25 至 75 百分位，须线为第 5 至 95 百分位。点击“完整范围”可查看极端值所在区间。每条堆叠条的分母是该等级的样本数。</li>
@@ -69,6 +70,6 @@ try {
     </div>
     <footer class="manage-footer">CardioViz · 系统使用指南 <span>课程设计项目文档</span></footer>
   </main>
-  <script src="js/common.js?v=3.6.0"></script><script src="js/guide.js?v=3.6.0"></script><script>connectLiveUpdates()</script>
+  <script src="js/common.js?v=3.8.0-light.1"></script><script src="js/guide.js?v=3.6.0"></script><script>connectLiveUpdates()</script>
 </body>
 </html>

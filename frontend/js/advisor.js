@@ -50,17 +50,179 @@ function resetConversation(){
   $("conversation").replaceChildren();$("question").value="";
 }
 function message(role){
-  const box=document.createElement("div"),name=document.createElement("b"),content=document.createElement("p");
+  const box=document.createElement("div"),name=document.createElement("b"),content=document.createElement(role==="user"?"p":"div");
+  if(role!=="user")content.className="chat-answer";
   box.className="chat-line "+role;name.textContent=role==="user"?"我的问题":"健康顾问";
   box.append(name,content);$("conversation").append(box);
   return {name,content};
 }
+// Model replies are untrusted text. The Markdown subset is built only from safe DOM nodes.
+const AdvisorMarkdown=(()=>{
+  const node=(name,value)=>{
+    const el=document.createElement(name);
+    if(value!==undefined)el.textContent=value;
+    return el;
+  };
+  const safeURL=value=>{
+    if(!/^https?:\/\//i.test(value))return null;
+    try {
+      const url=new URL(value);
+      return url.username||url.password?null:url.href;
+    }catch{return null}
+  };
+  function inline(parent,text,depth=0){
+    if(depth>4){parent.append(document.createTextNode(text));return}
+    const tokens=/\\([\\\x60*_\[\]()|!])|(\x60+)([^\n]+?)\2|(!?)\[([^\]\n]+)\]\(([^()\s<>"']+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*/g;
+    let pos=0;
+    for(const m of text.matchAll(tokens)){
+      if(m.index>pos)parent.append(document.createTextNode(text.slice(pos,m.index)));
+      if(m[1])parent.append(document.createTextNode(m[1]));
+      else if(m[2])parent.append(node("code",m[3]));
+      else if(m[5]){
+        const url=m[4]?null:safeURL(m[6]);
+        if(!url)parent.append(document.createTextNode(m[0]));
+        else{
+          const a=node("a");
+          a.href=url;
+          a.target="_blank";
+          a.rel="noopener noreferrer nofollow";
+          inline(a,m[5],depth+1);
+          parent.append(a);
+        }
+      }else{
+        const em=node(m[7]||m[8]?"strong":"em");
+        inline(em,m[7]||m[8]||m[9],depth+1);
+        parent.append(em);
+      }
+      pos=m.index+m[0].length;
+    }
+    if(pos<text.length)parent.append(document.createTextNode(text.slice(pos)));
+  }
+  const heading=line=>line?.match(/^\s{0,3}(#{1,6})(?:\s+|$)(.*)$/);
+  const fence=line=>line?.match(/^\s{0,3}(\x60{3,}|~{3,}).*$/);
+  const listItem=line=>line?.match(/^([ \t]*)([-+*]|\d{1,7}[.)])\s+(.*)$/);
+  const quote=line=>line?.match(/^\s{0,3}>\s?(.*)$/);
+  const divider=line=>/^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line||"");
+  const indent=s=>s.replace(/\t/g,"    ").length;
+  function cells(line){
+    if(!line||!line.includes("|"))return null;
+    const fields=[];let part="",slashes=false,code=false,count=0;
+    for(const ch of line.trim()){
+      if(slashes){part+=ch==="|"?"|":"\\"+ch;slashes=false;continue}
+      if(ch==="\\"){slashes=true;continue}
+      if(ch==="\x60")code=!code;
+      if(ch==="|"&&!code){fields.push(part.trim());part="";count++}
+      else part+=ch;
+    }
+    if(slashes)part+="\\";
+    fields.push(part.trim());
+    if(fields[0]==="")fields.shift();
+    if(fields.at(-1)==="")fields.pop();
+    return count&&fields.length?fields:null;
+  }
+  function tableHead(lines,i){
+    const names=cells(lines[i]),sep=cells(lines[i+1]);
+    if(!names||!sep||names.length!==sep.length||names.length>14||!sep.every(s=>/^:?-{3,}:?$/.test(s)))return null;
+    return {names,sep};
+  }
+  function appendTable(parent,lines,i,header){
+    const wrap=node("div"),table=node("table"),thead=node("thead"),tbody=node("tbody");
+    wrap.className="advisor-md-table";
+    wrap.setAttribute("role","region");
+    wrap.setAttribute("aria-label","顾问回复表格");
+    wrap.tabIndex=0;
+    function row(into,values,isHeader){
+      const tr=node("tr");
+      values.forEach((text,k)=>{
+        const cell=node(isHeader?"th":"td"),align=header.sep[k];
+        if(isHeader)cell.scope="col";
+        if(align.endsWith(":"))cell.className=align.startsWith(":")?"advisor-md-center":"advisor-md-right";
+        inline(cell,text);
+        tr.append(cell);
+      });
+      into.append(tr);
+    }
+    row(thead,header.names,true);i+=2;
+    for(;i<lines.length;i++){
+      const values=cells(lines[i]);
+      if(!values||values.length!==header.names.length)break;
+      row(tbody,values,false);
+    }
+    table.append(thead,tbody);wrap.append(table);parent.append(wrap);
+    return i;
+  }
+  function list(parent,lines,i,first,depth){
+    const ordered=/^\d/.test(first[2]),base=indent(first[1]),el=node(ordered?"ol":"ul");
+    if(ordered&&parseInt(first[2],10)!==1)el.start=parseInt(first[2],10);
+    let entry;
+    while((entry=listItem(lines[i]))&&indent(entry[1])===base&&/^\d/.test(entry[2])===ordered){
+      const li=node("li"),body=[entry[3]];i++;
+      for(;i<lines.length;i++){
+        const val=lines[i];
+        if(!val.trim()){
+          const next=listItem(lines[i+1]);
+          if(next&&indent(next[1])>=base)continue;
+          break;
+        }
+        const lead=(val.match(/^[ \t]*/)||[""])[0];
+        if(indent(lead)<=base)break;
+        body.push(val.slice(Math.min(val.length,base+2)));
+      }
+      blocks(li,body,depth+1);
+      el.append(li);
+      while(!lines[i]?.trim()&&listItem(lines[i+1])&&indent(listItem(lines[i+1])[1])===base)i++;
+    }
+    parent.append(el);return i;
+  }
+  function blocks(parent,lines,depth=0){
+    if(depth>6){parent.append(node("p",lines.join("\n")));return}
+    for(let i=0;i<lines.length;){
+      const line=lines[i];
+      if(!line.trim()){i++;continue}
+      const stop=fence(line);
+      if(stop){
+        const content=[],mark=stop[1];i++;
+        while(i<lines.length){
+          const close=lines[i].trim();
+          if(close.length>=mark.length&&[...close].every(ch=>ch===mark[0])){i++;break}
+          content.push(lines[i++]);
+        }
+        const pre=node("pre");
+        pre.append(node("code",content.join("\n")));parent.append(pre);continue;
+      }
+      const h=heading(line);
+      if(h){
+        const title=node("h"+Math.min(6,2+h[1].length));
+        inline(title,h[2].replace(/\s+#+\s*$/,""));parent.append(title);i++;continue;
+      }
+      const header=tableHead(lines,i);
+      if(header){i=appendTable(parent,lines,i,header);continue}
+      if(divider(line)){parent.append(node("hr"));i++;continue}
+      const item=listItem(line);
+      if(item){i=list(parent,lines,i,item,depth);continue}
+      if(quote(line)){
+        const block=node("blockquote"),body=[];
+        for(let q;(q=quote(lines[i]));i++)body.push(q[1]);
+        blocks(block,body,depth+1);parent.append(block);continue;
+      }
+      const paragraph=node("p");
+      inline(paragraph,line);i++;
+      for(;i<lines.length;i++){
+        const t=lines[i];
+        if(!t.trim()||fence(t)||heading(t)||tableHead(lines,i)||divider(t)||listItem(t)||quote(t))break;
+        paragraph.append(node("br"));inline(paragraph,t);
+      }
+      parent.append(paragraph);
+    }
+  }
+  return text=>{
+    const fragment=document.createDocumentFragment();
+    blocks(fragment,String(text||"").replace(/\r\n?/g,"\n").split("\n"));
+    return fragment;
+  };
+})();
 function renderAnswer(el,text){
-  const parts=text.split(/\*\*([^*\n]+)\*\*/g);
-  el.replaceChildren(...parts.map((str,i)=>{
-    if(i%2===0)return document.createTextNode(str);
-    const b=document.createElement("strong");b.textContent=str;return b;
-  }));
+  el.replaceChildren(AdvisorMarkdown(text));
   const log=$("conversation");log.scrollTop=log.scrollHeight;
 }
 async function streamReply(body,signal,onText){

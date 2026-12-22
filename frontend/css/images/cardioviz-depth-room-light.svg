@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" width="1920" height="1080">
+  <defs>
+    <linearGradient id="air" x2="0" y2="1">
+      <stop stop-color="#f4f9fd"/>
+      <stop offset=".36" stop-color="#e9f3fb"/>
+      <stop offset=".65" stop-color="#dbeaf6"/>
+      <stop offset="1" stop-color="#d0e3f1"/>
+    </linearGradient>
+    <radialGradient id="skylight">
+      <stop stop-color="#fffaff" stop-opacity=".57"/>
+      <stop offset=".36" stop-color="#b7d9ed" stop-opacity=".31"/>
+      <stop offset=".7" stop-color="#b1d0e8" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#d9e9f4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="farAir">
+      <stop stop-color="#ffffff" stop-opacity=".47"/>
+      <stop offset=".29" stop-color="#d9f2ff" stop-opacity=".36"/>
+      <stop offset=".6" stop-color="#91c0df" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#bdd8e9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorLight">
+      <stop stop-color="#f3fcff" stop-opacity=".48"/>
+      <stop offset=".36" stop-color="#b6daec" stop-opacity=".31"/>
+      <stop offset=".68" stop-color="#99c9e2" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#c2dbea" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cyanRibbon" x1="0" y1="0" x2="1" y2=".52">
+      <stop stop-color="#87b8dc" stop-opacity=".40"/>
+      <stop offset=".48" stop-color="#a6d2e8" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#c0ddeb" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="slateRibbon" x1="1" y1="0" x2="0" y2=".52">
+      <stop stop-color="#8eafd5" stop-opacity=".36"/>
+      <stop offset=".47" stop-color="#b5d4ea" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#c4dcea" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="floorFalloff" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="black"/>
+      <stop offset=".14" stop-color="black"/>
+      <stop offset=".4" stop-color="#3c3c3c"/>
+      <stop offset=".65" stop-color="#a0a0a0"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="#bebebe"/>
+    </linearGradient>
+    <linearGradient id="nearFloor" x2="0" y2="1">
+      <stop stop-color="#b3d1e6" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#9bc8e4" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#abc6df" stop-opacity=".32"/>
+    </linearGradient>
+    <linearGradient id="softReflection" x2="0" y2="1">
+      <stop stop-color="#c8e0f1" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#85afd5" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#78b9d5" stop-opacity=".34"/>
+    </linearGradient>
+    <mask id="floorDepth" maskUnits="userSpaceOnUse" x="-150" y="610" width="2220" height="600">
+      <path d="M-150 610H2070V1210H-150Z" fill="url(#floorFalloff)"/>
+    </mask>
+    <filter id="defocus" x="-12%" y="-25%" width="124%" height="150%">
+      <feGaussianBlur stdDeviation="19"/>
+    </filter>
+    <filter id="nearDefocus" x="-10%" y="-24%" width="120%" height="148%">
+      <feGaussianBlur stdDeviation="5.5"/>
+    </filter>
+  </defs>
+
+  <path d="M0 0H1920V1080H0Z" fill="url(#air)"/>
+  <ellipse cx="743" cy="133" rx="995" ry="499" fill="url(#skylight)"/>
+  <ellipse cx="1270" cy="287" rx="893" ry="569" fill="url(#skylight)" opacity=".55"/>
+
+  <!-- Mid-distance walls are soft light volumes, not outlined polygons. -->
+  <g filter="url(#defocus)">
+    <path d="M-178 109C83 187 302 326 505 459C670 562 794 622 930 662C726 653 557 607 367 511C161 409 3 395-178 383Z" fill="url(#cyanRibbon)"/>
+    <path d="M2100 148C1806 208 1595 342 1402 463C1275 541 1138 617 990 662C1229 638 1395 590 1577 507C1771 427 1929 406 2100 411Z" fill="url(#slateRibbon)"/>
+    <path d="M-139 456C142 485 382 554 542 600C700 646 815 658 947 671C716 682 527 643 384 619C177 579 42 607-139 672Z" fill="url(#cyanRibbon)" opacity=".46"/>
+    <path d="M2080 464C1777 488 1554 558 1374 608C1208 652 1100 662 974 672C1201 681 1370 645 1522 627C1749 591 1913 604 2080 652Z" fill="url(#slateRibbon)" opacity=".37"/>
+  </g>
+
+  <!-- The far opening is one diffused blue haze; there is no horizon stroke. -->
+  <ellipse cx="964" cy="650" rx="803" ry="367" fill="url(#farAir)"/>
+  <ellipse cx="951" cy="705" rx="750" ry="144" fill="url(#floorLight)" opacity=".64"/>
+  <ellipse cx="960" cy="978" rx="1218" ry="384" fill="url(#nearFloor)"/>
+
+  <!-- Floor reflections spread toward the viewer and disappear before the vanishing point. -->
+  <g mask="url(#floorDepth)">
+    <g filter="url(#defocus)">
+      <path d="M-604 1140C133 915 619 742 946 666C701 771 395 928 108 1140Z" fill="url(#softReflection)" opacity=".76"/>
+      <path d="M1786 1141C1479 933 1196 766 974 667C1299 744 1681 917 2353 1141Z" fill="url(#softReflection)" opacity=".67"/>
+      <path d="M598 1144C750 908 877 739 958 669C932 769 916 952 915 1144Z" fill="url(#softReflection)" opacity=".36"/>
+      <ellipse cx="370" cy="1015" rx="615" ry="107" fill="url(#floorLight)" opacity=".54" transform="rotate(-10 370 1015)"/>
+      <ellipse cx="1577" cy="1023" rx="526" ry="100" fill="url(#floorLight)" opacity=".43" transform="rotate(12 1577 1023)"/>
+    </g>
+    <g fill="none" stroke="url(#softReflection)" stroke-width="3.8" filter="url(#nearDefocus)" opacity=".65">
+      <path d="M-382 1121Q333 862 798 707M261 1122Q614 870 870 706M1671 1120Q1319 879 1044 706M2265 1121Q1560 872 1122 706"/>
+    </g>
+  </g>
+  <ellipse cx="960" cy="653" rx="555" ry="224" fill="url(#farAir)" opacity=".28"/>
+</svg>

@@ -1,4 +1,4 @@
-@import url("welcome.css");
+@import url("welcome.css?v=3.8.0-welcome.1");
 :root {
   --bg:#f1f6fa;--panel:#fff;--soft:#f5f9fc;--text:#152940;--mute:#60758c;--line:#dce6ee;
   --accent:#087f89;--tint:#e1f5f4;--blue:#1678b9;--red:#cb4053;--shadow:0 3px 10px #1a4b6906,0 1px 2px #1a4b6908;
@@ -45,7 +45,7 @@ p{font-size:13px}small{font-weight:400}
 .page-subtitle{margin-top:6px}
 .btn{display:inline-flex;justify-content:center;min-height:39px;padding:7px 16px;border-radius:var(--control);border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;font-weight:600;white-space:nowrap;transition:transform .18s}
 .btn:not(:disabled):hover,.plan-card:hover{border-color:var(--accent);transform:translateY(-1px)}
-.btn-primary,.btn-teal,#age-play,#chol-play{background:linear-gradient(115deg,#0c999d,#087e90);color:white;border-color:#13979f;box-shadow:0 3px 8px #087d8a14}
+.btn-primary,.btn-teal,#age-play{background:linear-gradient(115deg,#0c999d,#087e90);color:white;border-color:#13979f;box-shadow:0 3px 8px #087d8a14}
 .dashboard-page .btn-primary{background:#1f80c2;border-color:#288cd1}
 .btn-outline,.btn-sm{background:var(--soft)}
 .btn-danger{color:var(--red)}
@@ -54,6 +54,7 @@ p{font-size:13px}small{font-weight:400}
 .card,.kpi-card,.manage-stat-card{min-width:0;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:21px}
 .filter-bar,.explorer-controls,.generator{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;align-items:end;gap:14px}
 .filter-bar{padding:17px 21px;position:relative}
+@media(min-width:1181px){.dashboard-filter{grid-template-columns:repeat(7,minmax(0,1fr)) auto}}
 .manage-filter-card{grid-template-columns:repeat(6,minmax(0,1fr)) auto auto;margin:18px 0}
 .filter-item,.form-group,.generator label{display:flex;flex-direction:column;gap:6px;min-width:0;font-weight:600;font-size:13px}
 .filter-item{color:var(--mute);font-size:12px}
@@ -527,83 +528,93 @@ button,a,select,input,label{-webkit-tap-highlight-color:transparent}
 :root[data-theme=light] .ecg-line{stroke:#188ab2}
 
 
-/* 01 · Interactive 5 × 5 aggregation */
-#bar-plot,#bar-rims,#bar-key,#bar-empty{position:absolute;inset:0;width:100%;height:100%}
+/* 01 · Pulse pressure and BMI risk bins */
+#bar-plot,#bar-rims,#bar-empty{position:absolute;inset:0;width:100%;height:100%}
 #bar-plot{min-width:0;touch-action:none}
 #bar-plot:active{cursor:grabbing}
-#bar-rims,#bar-key,#bar-empty{pointer-events:none}
-#bar-empty{display:grid;place-items:center;font-size:14px;color:var(--mute)}
+#bar-rims,#bar-empty{pointer-events:none}
+#bar-empty{display:grid;place-items:center;text-align:center;padding:16px;font-size:14px;color:var(--mute)}
 #bar-plot .plot-tip{font-size:12px;line-height:1.8}
 #chart-terrain{background:radial-gradient(ellipse at 48% 65%,#289cb80c,transparent 65%)}
 #chart-terrain #bar-plot>canvas{display:block;width:100%;height:100%}
 #terrain .chart-header{margin-bottom:3px}
 #terrain .player{gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:11px}
-#terrain #layer-by{width:auto;min-width:87px;height:32px;padding:0 7px;font-size:12px;background:var(--panel);font-weight:600}
-#terrain #chol-range{margin:0;height:5px;cursor:pointer}
-#terrain .scale{padding:0 5px}
-#layer-options{display:flex;gap:5px}
-#layer-options button{font-size:12px;font-weight:600;line-height:1.3;white-space:nowrap;padding:7px 11px;border-radius:7px;border:1px solid var(--line);color:var(--mute);background:var(--panel)}
-#layer-options button:hover,#layer-options button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
-#layer-options button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #28c8c61a,0 0 11px #16bcbc12}
 #terrain-info{line-height:1.65;display:flex;justify-content:center;flex-wrap:wrap;gap:2px 14px}
 #terrain-info b{font-weight:650;color:var(--text)}
 #terrain-info span{white-space:nowrap}
-#terrain #bars-png{min-width:74px}
 #terrain #land-spin{min-width:72px}
+.risk-scale{display:flex;justify-content:center;align-items:center;gap:8px;margin:3px auto 10px;color:var(--mute);font-size:12px}
+#risk-palette{width:clamp(75px,20vw,190px);height:7px;border-radius:4px;border:1px solid var(--line)}
+#terrain .risk-controls{display:flex;flex-wrap:wrap;justify-content:space-between}
+.risk-levels{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.risk-levels>span{color:var(--mute);font-size:13px;font-weight:600;margin-right:4px}
+.risk-levels button{background:var(--panel);border:1px solid var(--line);color:var(--mute)}
+.risk-levels button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+.risk-anchor-button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.risk-compare{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px}
+.risk-compare-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;font-size:13px;color:var(--mute)}
+.risk-compare-title b,.risk-compare-card strong{color:var(--text)}
+.risk-compare-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.risk-compare-card{display:grid;gap:3px;padding:6px;border:1px solid var(--line);border-radius:7px;color:var(--mute);font-size:12px}
+.risk-compare-card.is-active{border-color:var(--accent);background:var(--tint)}
 @media(min-width:961px) and (max-width:1210px){
   #terrain .player{padding:7px;gap:7px}
-  #layer-options button{padding:7px}
   #terrain .chart-title{font-size:15px}
 }
 @media(max-width:670px){
-  #terrain .player{display:grid;grid-template-columns:auto auto minmax(0,1fr);padding:9px;gap:9px}
-  #layer-options{grid-column:1/-1;gap:7px}
-  #layer-options button{flex:1;padding:6px}
-  #terrain .player .btn{padding:5px 10px}
+  #terrain .player{padding:9px;gap:9px}
   #terrain .chart-actions{width:100%;justify-content:flex-end}
   #terrain #chart-terrain{height:clamp(300px,83vw,378px)}
   #terrain-info{gap:0 10px}
   #terrain .chart-meta{line-height:1.7}
 }
 
-.bars-dialog{padding:0;border:none;background:transparent;color:var(--text);margin:auto;width:min(94vw,1620px);max-width:96vw;max-height:94dvh;border-radius:var(--radius,16px);overflow:auto}
-.bars-dialog::backdrop{background:rgba(4,13,29,.76);backdrop-filter:blur(6px)}
-.bars-dialog[open] #terrain{width:100%;margin:0;padding:clamp(15px,1.6vw,30px)}
-.bars-dialog[open] #terrain .chart-title{font-size:clamp(16px,1.6vw,25px)}
-.bars-dialog[open] #terrain .chart-meta,.bars-dialog[open] #terrain-info{font-size:clamp(12px,1.05vw,16px)}
-.bars-dialog[open] #terrain #chart-terrain{height:clamp(320px,calc(88dvh - 211px),870px)}
-.bars-dialog[open] #terrain .player{gap:18px;padding:12px 17px}
-.bars-dialog[open] #terrain .player button,.bars-dialog[open] #terrain .player select{font-size:14px;padding:7px 15px;height:auto}
-body:has(.bars-dialog[open]){overflow:hidden}
-@media(max-width:740px){
-  #terrain #bars-expand{display:none}
-  .bars-dialog[open] #terrain #bars-expand{display:inline-flex}
-}
+
 @media(min-width:961px) and (max-width:1100px){
   #terrain .chart-actions button{min-width:0!important;padding:4px 6px}
   #terrain .chart-header{column-gap:6px}
 }
 
 
-/* 01 · Four visual channels. The selector controls only the population. */
 #terrain .chart-meta{display:flex;flex-wrap:wrap;gap:5px 13px;align-items:center}
 #terrain .chart-meta span{white-space:nowrap}
-#terrain .axis-badge{background:var(--tint);color:var(--accent);padding:1px 7px;font-weight:650;border-radius:5px}
-#terrain #layer-by{flex:0 0 auto;min-width:99px}
-#glucose-definition{color:var(--mute);font-size:12px;line-height:1.6;flex:1;text-align:center;text-wrap:balance}
-#glucose-definition b{color:var(--text);font-weight:600}
-.bars-dialog[open] #glucose-definition{font-size:clamp(13px,1.15vw,16px)}
+#density-definition{color:var(--mute);font-size:12px;line-height:1.6;flex:1;text-align:center;text-wrap:balance}
 @media(max-width:670px){
-  #terrain #layer-player.overall{display:flex}
+  #terrain #layer-player.overall{display:flex;flex-wrap:wrap}
   #terrain .chart-meta{gap:4px 9px}
-  #terrain #glucose-definition{font-size:11px;text-align:left}
+  #terrain #density-definition{text-align:left}
 }
 @media(max-width:410px){
   #terrain #layer-player.overall{display:grid;grid-template-columns:1fr}
-  #terrain .overall #layer-by{width:100%}
-  #terrain #glucose-definition{text-align:center}
+  #terrain #density-definition{text-align:center}
 }
 @media(min-width:961px) and (max-width:1100px){
   #terrain .chart-meta{gap:5px 9px}
-  #layer-options button{padding:6px 5px}
 }
+/* AI advisor: readable block formatting without changing the model or theme. */
+.chat-line,.chat-line .chat-answer{min-width:0}
+.chat-answer{color:var(--text);line-height:1.7;font-size:1em;margin-top:5px;overflow-wrap:anywhere}
+.chat-answer p{white-space:normal;margin:0 0 .68em;line-height:1.7}
+.chat-answer p:last-child,.chat-answer :last-child{margin-bottom:0}
+.chat-answer :is(h3,h4,h5,h6){font-family:inherit;font-size:1.14em;line-height:1.38;color:var(--accent);font-weight:800;margin:1em 0 .42em}
+.chat-answer :is(h5,h6){font-size:1.04em;color:var(--text)}
+.chat-answer>:first-child{margin-top:0}
+.chat-answer :is(ol,ul){margin:.28em 0 .72em;padding-inline-start:1.45em}
+.chat-answer li{margin:.2em 0}
+.chat-answer li>p{margin:0;line-height:1.65}
+.chat-answer li>:is(ul,ol){margin:.22em 0 .48em}
+.chat-answer strong{font-weight:800}
+.chat-answer blockquote{border-inline-start:3px solid var(--accent);padding:.18em .65em;margin:.35em 0 .7em;color:var(--mute)}
+.chat-answer pre{background:var(--tint);padding:.7em .85em;overflow:auto;max-width:100%;border-radius:8px;white-space:pre;margin:.45em 0 .8em}
+.chat-answer code{font-family:Consolas,monospace}
+.chat-answer p code{background:var(--tint);padding:.05em .23em;border-radius:4px}
+.chat-answer hr{border:0;border-top:1px solid var(--line);margin:.75em 0}
+.chat-answer a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.chat-answer .advisor-md-table{max-width:100%;overflow:auto;margin:.5em 0 .8em;border:1px solid var(--line);border-radius:9px}
+.chat-answer .advisor-md-table:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chat-answer table{border-collapse:collapse;min-width:100%;width:max-content;font-size:.92em;text-align:start}
+.chat-answer :is(th,td){padding:.48em .75em;max-width:22em;border-bottom:1px solid var(--line);white-space:normal;text-align:left}
+.chat-answer th{background:var(--tint);font-weight:800}
+.chat-answer tr:last-child td{border-bottom:0}
+.chat-answer .advisor-md-center{text-align:center}
+.chat-answer .advisor-md-right{text-align:right}

@@ -3,11 +3,14 @@ const Cohort = (() => {
   const ages = ["<40岁","40-49岁","50-54岁","55-59岁","60岁及以上"];
   const levels = ["正常","正常高值","1级高血压","2级高血压","3级高血压"];
   const chol = ["正常","偏高","很高"];
+  const systolicRanges = ["<120", "120–139", "140–159", "160–179", "≥180"];
+  const highRiskScore = 65;
   const fields = "age_years gender height weight ap_hi ap_lo cholesterol gluc smoke alco active cardio".split(" ");
   const ageBin = a => a<40?0:a<50?1:a<55?2:a<60?3:4;
   const systolicBin = s => s<120?0:s<140?1:s<160?2:s<180?3:4;
   const round = (n,d=2) => Number(n.toFixed(d));
   const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
+  const pulsePressure = row => row.ap_hi-row.ap_lo;
   let pending;
   function load(force=false) {
     if (force || !pending) {
@@ -38,7 +41,19 @@ const Cohort = (() => {
   function filter(rows,params) {
     const entries=Array.from(params).filter(([k,v])=>v!==""&&!["page","page_size","sample_size"].includes(k));
     if(!entries.length) return rows;
-    return rows.filter(row=>entries.every(([k,v])=>k==="min_age"?row.age_years>=+v:k==="max_age"?row.age_years<=+v:String(row[k==="record_id"?"id":k])===v));
+    return rows.filter(row=>entries.every(([k,v])=>{
+      if(k==="min_age")return row.age_years>=+v;
+      if(k==="max_age")return row.age_years<=+v;
+      if(k==="max_age_exclusive")return row.age_years<+v;
+      if(k==="min_risk_score")return row.risk_score>=+v;
+      if(k==="max_risk_score")return +v===100?row.risk_score<=+v:row.risk_score<+v;
+      if(k==="systolic_bin")return systolicBin(row.ap_hi)===+v;
+      if(k==="min_bmi")return row.bmi>=+v;
+      if(k==="max_bmi")return row.bmi<+v;
+      if(k==="min_pulse_pressure")return pulsePressure(row)>=+v;
+      if(k==="max_pulse_pressure")return pulsePressure(row)<+v;
+      return String(row[k==="record_id"?"id":k])===v;
+    }));
   }
   function summary(rows) {
     const n=rows.length;
@@ -46,7 +61,7 @@ const Cohort = (() => {
     const dist=ages.map(()=>0), bp=levels.map(()=>0);
     for(const r of rows) {
       disease+=r.cardio; hi+=r.ap_hi; risk+=r.risk_score; age+=r.age_years; bmi+=r.bmi;
-      high+=Number(r.risk_score>=65); dist[ageBin(r.age_years)]++; bp[systolicBin(r.ap_hi)]++;
+      high+=Number(r.risk_score>=highRiskScore); dist[ageBin(r.age_years)]++; bp[systolicBin(r.ap_hi)]++;
     }
     const mean=(x,d=2)=>n?round(x/n,d):null;
     return {total_count:n,disease_count:disease,disease_rate:mean(100*disease),avg_age:mean(age,1),
@@ -88,30 +103,6 @@ const Cohort = (() => {
     }
     return bins;
   }
-  // Chart 01 uses gluc, independently of the cardio outcome in chart 02.
-  // Fixed positions preserve empty bins and align the glass rims across filters.
-  function riskLayers(rows,by="all"){
-    const count=by==="all"?1:by==="bmi"?4:3;
-    const layers=Array.from({length:count},()=>Array.from({length:25},(_,i)=>({
-      x:i%5,y:Math.floor(i/5),n:0,high:0,veryHigh:0,glucoseRate:0,risk:0
-    })));
-    for(const row of rows){
-      if(row.gluc!==1&&row.gluc!==2&&row.gluc!==3)continue;
-      const k=by==="all"?0:by==="cholesterol"?row.cholesterol-1:
-        row.bmi<18.5?0:row.bmi<24?1:row.bmi<28?2:3;
-      const bin=layers[k]?.[ageBin(row.age_years)+5*systolicBin(row.ap_hi)];
-      if(!bin)continue;
-      bin.n++;
-      if(row.gluc===2)bin.high++;
-      if(row.gluc===3)bin.veryHigh++;
-      bin.risk+=row.risk_score;
-    }
-    for(const layer of layers)for(const b of layer)if(b.n){
-      b.glucoseRate=round(100*(b.high+b.veryHigh)/b.n);
-      b.risk=round(b.risk/b.n);
-    }
-    return layers;
-  }
   function analytics(rows) {
     const sample=[], links=new Map(), groups=[Array(7).fill(0),Array(7).fill(0)];
     const step=Math.max(1,rows.length/1200);
@@ -135,5 +126,6 @@ const Cohort = (() => {
         links:Array.from(links,([k,value])=>({source:k.split("|")[0],target:k.split("|")[1],value}))}
     };
   }
-  return {ages,levels,chol,fields,load,invalidate(){pending=null},filter,summary,generate,toCSV,analytics,matrix,riskLayers,clamp,round};
+  return {ages,levels,chol,systolicRanges,fields,load,invalidate(){pending=null},filter,summary,generate,toCSV,analytics,matrix,
+    highRiskScore,clamp,round};
 })();
