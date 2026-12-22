@@ -12,7 +12,7 @@ try {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>疾病风险预测 - CardioViz 心血管疾病智能分析系统</title>
-  <link rel="stylesheet" href="css/style.css?v=3.8.0-format.1" />
+  <link rel="stylesheet" href="css/style.css?v=3.8.0-alco.1" />
   <script src="js/echarts.min.js"></script>
 
 <link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-light.1"/>
@@ -57,15 +57,15 @@ try {
 <div id="benefit" class="notice" aria-live="polite" hidden></div>
 <div class="predict-layout" id="prediction-grid">
 <section class="card" id="sim-controls" hidden>
-<div class="row"><h2>可干预因素</h2><small>虚线标记原始值</small></div>
+<div class="row"><h2>可干预因素</h2><small>虚线标记原始评估值</small></div>
 <p id="fixed-info"></p>
 <div id="ranges"></div>
-<div id="metabolic"></div><div id="habits"></div>
+<div id="metabolic"></div><div class="habit-explanation"><b>生活方式</b><small>原始评估（基线）为进入模拟前的对照；开关只改变当前模拟，原始评估不变。</small></div><div id="habits"></div>
 <div class="plan-box" id="plan-box"><div class="row"><h2>最小代价方案</h2><label>目标风险 ≤ <input type="number" min="5" required max="95" step="0.1" value="40" id="target"> %</label></div>
 <button class="btn btn-primary" id="plan">一键规划最小代价降险方案</button>
 <details><summary>搜索范围与代价怎么算？</summary>
-<p>以原始评估为起点，目标范围 5%–95%。后台比较体重、血压、吸烟、运动、胆固醇和血糖组合，联动调整舒张压。年龄、性别、身高和饮酒状态保持原值。</p>
-<p>减重每 5 kg 计 1 分，收缩压每降 10 mmHg 计 1.05 分，戒烟 1.1 分，规律运动 0.75 分。胆固醇和血糖每降一级分别计 1.15 和 1 分，每类改变另计 0.25 分。分数只用于比较模型候选方案。</p></details>
+<p>以原始评估为起点，目标范围 5%–95%。后台比较体重、血压、吸烟、饮酒、运动、胆固醇和血糖组合，联动调整舒张压。年龄、性别、身高保持原值；自动规划不会建议开始吸烟、饮酒或停止规律运动。</p>
+<p>减重每 5 kg 计 1 分，收缩压每降 10 mmHg 计 1.05 分，戒烟、戒酒各 1.10 分，规律运动 0.75 分。胆固醇和血糖每降一级分别计 1.15 和 1 分，每类改变另计 0.25 分。分数为人为设定的相对代价，仅用于比较模型候选方案，不是医学标准或实际费用。</p></details>
 <div id="plan-status" role="status"></div><div id="plans"></div></div>
 </section>
       <section class="card predict-form-card" aria-labelledby="form-heading">
@@ -216,7 +216,7 @@ try {
   </main>
 
   <script src="js/common.js?v=3.8.0-light.1"></script>
-  <script src="js/predict.js?v=3.8.0-design.1"></script><script src="js/simulation.js?v=3.5.0"></script><script src="js/advisor.js?v=3.8.0-format.1"></script>
+  <script src="js/predict.js?v=3.8.0-alco.1"></script><script src="js/simulation.js?v=3.8.0-alco.1"></script><script src="js/advisor.js?v=3.8.0-format.1"></script>
 </body>
 </html>
 

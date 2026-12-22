@@ -360,6 +360,14 @@ button,a,select,input,label{-webkit-tap-highlight-color:transparent}
 #sim-controls #ranges{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px}
 #sim-controls #ranges>.inset:first-child{grid-column:1/-1}
 #sim-controls #metabolic,#sim-controls #habits{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+#sim-controls #habits{grid-template-columns:repeat(3,minmax(0,1fr))}
+#sim-controls .habit-explanation{display:grid;gap:3px;margin:12px 0 8px}
+#sim-controls .habit-explanation small{line-height:1.6;color:var(--mute)}
+#sim-controls #habits .habit-name{min-width:0;line-height:1.4}
+#sim-controls #habits .habit-values{grid-column:1/-1;display:grid;gap:2px;min-width:0}
+#sim-controls #habits .habit-values strong{margin:0;overflow-wrap:anywhere}
+#sim-controls #habits .habit-values small{display:block;color:var(--mute);font-size:11px;font-weight:400;line-height:1.5}
+@media(min-width:961px) and (max-width:1250px){#sim-controls #habits{grid-template-columns:1fr}}
 #sim-controls :is(#ranges,#metabolic,#habits) .inset{min-width:0;padding:12px 14px;margin:0;font-size:13px}
 #sim-controls #ranges .row{gap:3px 8px}
 #sim-controls #ranges .range-wrap{padding:26px 0 6px}

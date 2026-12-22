@@ -30,7 +30,7 @@ $("predict-pdf").onclick=async()=>{
   try{
     const title=(example?"示例 · ":"")+(simulation?"干预模拟":"基础评估");
     const parameters=simResult?readSimulation():base;
-    const label=title+" · "+parameters.weight+" kg · "+parameters.ap_hi+"/"+parameters.ap_lo+" mmHg · 胆固醇 "+parameters.cholesterol+" 级 · 血糖 "+parameters.gluc+" 级";
+    const label=title+" · "+parameters.weight+" kg · "+parameters.ap_hi+"/"+parameters.ap_lo+" mmHg · 胆固醇 "+parameters.cholesterol+" 级 · 血糖 "+parameters.gluc+" 级 · "+(parameters.smoke?"吸烟":"不吸烟")+"／"+(parameters.alco?"饮酒":"不饮酒")+"／"+(parameters.active?"规律运动":"不规律运动");
     const charts=[chartImage(label+" · 风险仪表盘",pCharts.gauge),
        chartImage(title+" · SHAP 贡献",pCharts.shap)];
     if(!simulation)charts.push(chartImage(title+" · 个体与群体画像",pCharts.radar));

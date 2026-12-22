@@ -190,6 +190,10 @@ class CardioPredictor:
             "risk_reduction": risk_reduction,
             "level_transition": f"{base_res['risk_level']} → {sim_res['risk_level']}",
             "shap_comparison": shap_comparison,
+            "lifestyle_comparison": {
+                "baseline": {k: int(baseline[k]) for k in ("smoke", "alco", "active")},
+                "simulated": {k: int(simulated[k]) for k in ("smoke", "alco", "active")},
+            },
         }
 
     def recommend_counterfactuals(self, data: dict, target_risk: float = 40.0, max_plans: int = 3) -> dict:
@@ -218,6 +222,7 @@ class CardioPredictor:
         cur_chol = int(data["cholesterol"])
         cur_gluc = int(data["gluc"])
         cur_smoke = int(data["smoke"])
+        cur_alco = int(data["alco"])
         cur_active = int(data["active"])
 
         # 构造临床可行的离散候选干预空间
@@ -230,6 +235,7 @@ class CardioPredictor:
             *[max(112, cur_hi - d) for d in (8, 15, 22, 30, 40) if cur_hi > 115]
         ]), reverse=True)
         smoke_opts = [cur_smoke, 0] if cur_smoke == 1 else [0]
+        alco_opts = [cur_alco, 0] if cur_alco == 1 else [0]
         active_opts = [cur_active, 1] if cur_active == 0 else [1]
         chol_opts = list(range(cur_chol, 0, -1))
         gluc_opts = [cur_gluc, max(1, cur_gluc - 1)] if cur_gluc > 1 else [cur_gluc]
@@ -237,12 +243,12 @@ class CardioPredictor:
         candidates = []
         meta_list = []
 
-        for w, hi, sm, ac, ch, gl in itertools.product(
-            weight_opts, sbp_opts, smoke_opts, active_opts, chol_opts, gluc_opts
+        for w, hi, sm, al, ac, ch, gl in itertools.product(
+            weight_opts, sbp_opts, smoke_opts, alco_opts, active_opts, chol_opts, gluc_opts
         ):
             # 跳过无任何改动的原状态
             if (w == cur_w and hi == cur_hi and sm == cur_smoke
-                    and ac == cur_active and ch == cur_chol and gl == cur_gluc):
+                    and al == cur_alco and ac == cur_active and ch == cur_chol and gl == cur_gluc):
                 continue
 
             # 舒张压随收缩压联动下降，保持合理脉压差
@@ -254,12 +260,13 @@ class CardioPredictor:
             bmi = round(w / (height_m ** 2), 2)
             pp = hi - lo
 
-            # 计算临床改动代价（越小越容易执行）
+            # 用人工设定的相对代价对模型候选排序（并非临床代价量表）
             w_drop = round(cur_w - w, 1)
             cost = (
                 (w_drop / 5.0) * 1.0
                 + (sbp_drop / 10.0) * 1.05
                 + (1.1 if sm != cur_smoke else 0.0)
+                + (1.1 if al != cur_alco else 0.0)
                 + (0.75 if ac != cur_active else 0.0)
                 + (cur_chol - ch) * 1.15
                 + (cur_gluc - gl) * 1.0
@@ -276,6 +283,9 @@ class CardioPredictor:
             if sm != cur_smoke:
                 changed_keys.append("smoke")
                 changes_text.append("戒烟（吸烟 → 不吸烟）")
+            if al != cur_alco:
+                changed_keys.append("alco")
+                changes_text.append("戒酒（饮酒 → 不饮酒）")
             if ac != cur_active:
                 changed_keys.append("active")
                 changes_text.append("建立规律运动习惯（久坐 → 规律运动）")
@@ -300,7 +310,7 @@ class CardioPredictor:
                 "cholesterol": ch,
                 "gluc": gl,
                 "smoke": sm,
-                "alco": data["alco"],
+                "alco": al,
                 "active": ac,
                 "bmi": bmi,
                 "pulse_pressure": pp,
@@ -369,7 +379,7 @@ class CardioPredictor:
         labels = ["方案 A（最小改动推荐）", "方案 B（均衡生活方式）", "方案 C（综合深度降险）", "方案 D", "方案 E"]
         for idx, p in enumerate(selected):
             sig = set(p["changed_sig"])
-            if "smoke" in sig or "active" in sig:
+            if "smoke" in sig or "alco" in sig or "active" in sig:
                 tag = "生活方式干预" if "bp" not in sig else "生活+血压协同"
             elif "cholesterol" in sig or "gluc" in sig:
                 tag = "代谢指标管理"

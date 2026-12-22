@@ -89,6 +89,13 @@ def build_clinical_context(
         s_p = simulation.get("simulated", {}).get("risk_probability")
         red = simulation.get("risk_reduction")
         lines.append(f"- What-If 模拟对比：原风险 {b_p}% → 模拟风险 {s_p}%（降幅 {red}%）")
+        habits = simulation.get("lifestyle_comparison") or {}
+        before, after = habits.get("baseline", {}), habits.get("simulated", {})
+        options = {"smoke": ("不吸烟", "吸烟"), "alco": ("不饮酒", "饮酒"), "active": ("不规律运动", "规律运动")}
+        transitions = [f"{label[before[k]]} → {label[after[k]]}" for k, label in options.items()
+                       if before.get(k) in (0, 1) and after.get(k) in (0, 1)]
+        if transitions:
+            lines.append("- 生活方式（原始评估 → 模拟）：" + "；".join(transitions))
 
     if counterfactuals:
         lines.append("- 系统规划的反事实降险备选方案：")

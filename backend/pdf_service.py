@@ -166,6 +166,13 @@ def generate_predict_pdf(payload: Dict[str, Any]) -> bytes:
             f"干预前风险：<b>{b_prob}%</b> → 干预后模拟风险：<b>{s_prob}%</b>（风险变化：<b>{'↓' if red >= 0 else '↑'} {abs(red)}%</b>，等级跃迁：{trans}）",
             styles["body"],
         ))
+        habits = sim.get("lifestyle_comparison") or {}
+        before, after = habits.get("baseline", {}), habits.get("simulated", {})
+        options = {"smoke": ("不吸烟", "吸烟"), "alco": ("不饮酒", "饮酒"), "active": ("不规律运动", "规律运动")}
+        transitions = [f"{label[before[k]]} → {label[after[k]]}" for k, label in options.items()
+                       if before.get(k) in (0, 1) and after.get(k) in (0, 1)]
+        if transitions:
+            story.append(Paragraph("生活方式（原始评估 → 模拟）：" + "；".join(transitions), styles["body"]))
 
     # 2. 个人基础指标明细
     story.append(Paragraph("三、输入生理与生活方式指标", styles["h2"]))
