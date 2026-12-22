@@ -13,7 +13,7 @@ try {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f3f7fc" />
   <title>使用指南 - CardioViz</title>
-  <link rel="stylesheet" href="css/style.css?v=3.6.0" />
+  <link rel="stylesheet" href="css/style.css?v=3.8.0" />
 
 </head>
 <body class="guide-page">
@@ -45,8 +45,8 @@ try {
         <section class="card guide-section" id="fields"><span class="guide-step">03 / DATA DICTIONARY</span><h2>数据字段说明</h2><div class="guide-table-wrap"><table><thead><tr><th>字段</th><th>含义</th><th>说明</th></tr></thead><tbody><tr><td>age / age_years</td><td>年龄</td><td>岁</td></tr><tr><td>gender</td><td>性别</td><td>1 女性，2 男性</td></tr><tr><td>height / weight</td><td>身高 / 体重</td><td>cm / kg</td></tr><tr><td>ap_hi / ap_lo</td><td>收缩压 / 舒张压</td><td>mmHg</td></tr><tr><td>cholesterol</td><td>胆固醇等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>gluc</td><td>血糖等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>smoke / alco / active</td><td>吸烟 / 饮酒 / 运动</td><td>0 否，1 是</td></tr><tr><td>cardio</td><td>实际患病标签</td><td>0 未患病，1 患病</td></tr></tbody></table></div></section>
         <section class="card guide-section" id="charts"><span class="guide-step">04 / INTERACTION</span><h2>图表交互操作</h2><ul>
 <li>全局筛选：选择性别、年龄段、血压、胆固醇、吸烟史和患病状态，点击“应用筛选”。</li>
-<li>01 3D 生理风险聚合柱状图将当前样本划分为 5 个年龄段和 5 档收缩压。收缩压按 &lt;120、120–139、140–159、160–179 和 ≥180 mmHg 分组。每根柱子的高度为组内患病人数占比，颜色从蓝色经黄色到红色，表示组内平均模型风险分。没有样本的位置留空，患病率为 0% 的组只显示底面。将指针移至柱上查看人数和百分比。点击「放大」可单独演示，按 Esc 还原。</li>
-<li>在图 01 下方选择胆固醇或 BMI 分级。滑动、点击各档或播放，可比较同一分组的变化。胆固醇模式的本图分层替代顶部胆固醇条件，BMI 模式保留顶部所有条件。BMI 按偏瘦（&lt;18.5）、正常（18.5 至 &lt;24）、超重（24 至 &lt;28）、肥胖（≥28 kg/m²）分组。可暂停旋转、拖动、滚轮缩放或双击复位。图 02 使用综合血压分级，分组人数可能不同。</li>
+<li>01 3D 生理风险聚合柱状图展示四维数据。X 轴是年龄段，Y 轴按收缩压划分为 &lt;120、120–139、140–159、160–179 和 ≥180 mmHg 五档。Z 轴表示组内血糖偏高占比。把血糖等级为偏高（2）和很高（3）的人数相加，再除以组内血糖等级有效的人数。柱体颜色从蓝色经黄色到红色，表示平均模型风险分（0–100 分）。悬停可查看两档人数和总样本数。空格表示没有有效样本，0% 的格子会保留底面。</li>
+<li>图 01 默认统计大屏筛选范围内的全部样本。下方可改为按胆固醇或 BMI 筛选，滑动或播放以切换子集。按胆固醇查看时，图内选项替代顶部胆固醇条件，其余条件不变。按 BMI 查看时保留所有顶部条件，分界值为 18.5、24、28 kg/m²。Z 轴从零起，在同一组对比中保持相同刻度。桌面端可放大查看，按 Esc 还原。拖动旋转，滚轮缩放，双击复位。图 02 按综合血压分级统计心血管患病率。</li>
 <li>02 热力矩阵按年龄段和综合血压分级显示患病率。蓝色至珊瑚红对应 0% 至 100%，灰格无样本。点击有效色块可联动筛选。</li>
 <li>03 自定义探索可切换 X、Y 轴、颜色和点大小，点击抽样散点按患病状态筛选。</li>
 <li>04 分布对比按全部筛选记录计算。四组分裂小提琴图左青右红，对比未患病与患病人群。每项指标两侧用相同带宽估计组内密度，白点是中位数，箱体是第 25 至 75 百分位，须线为第 5 至 95 百分位。点击“完整范围”可查看极端值所在区间。每条堆叠条的分母是该等级的样本数。</li>

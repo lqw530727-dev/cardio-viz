@@ -100,7 +100,7 @@ const GlassBars=(()=>{
         let height=dims[1];
         const k=motion.progress[x];
         if(k<1){
-          const old=Math.max(.1,motion.from[index].rate*box[2]/100);
+          const old=Math.max(.1,motion.from[index].glucoseRate*box[2]/motion.max);
           height=old+(height-old)*k;
         }
         const layer=y=>signs.map(([dx,dz])=>project(cx+dx*dims[0]/2,y,cz+dz*dims[2]/2));
@@ -116,7 +116,14 @@ const GlassBars=(()=>{
 
 
 class RiskBars {
-  static labels={cholesterol:Cohort.chol,bmi:["偏瘦","正常","超重","肥胖"]};
+  static labels={all:["当前样本"],cholesterol:Cohort.chol,bmi:["偏瘦","正常","超重","肥胖"]};
+  // A zero baseline and one common axis for every slice of the same comparison.
+  static glucoseAxis(layers){
+    const peak=Math.max(0,...layers.flat().map(b=>b.glucoseRate));
+    const [max,step]=[[10,2],[20,5],[25,5],[30,5],[35,5],[40,10],[50,10],[60,10],[80,20],[100,20]]
+      .find(([limit])=>limit===100||peak<=limit*.95);
+    return {max,step};
+  }
   static bmiRanges=["< 18.5","18.5 至 < 24","24 至 < 28","≥ 28"];
   constructor(){
     this.el=$("chart-terrain");
@@ -128,11 +135,12 @@ class RiskBars {
     this.visible=true;
     this.reduced=matchMedia("(prefers-reduced-motion: reduce)");
     this.bins=[];
+    this.axis={max:100,step:20};
     this.bindEnlarge();
     $("land-spin").onclick=()=>this.spin(!this.spinning);
     $("bars-png").onclick=()=>{
       stopChol();
-      try{exportChartPng(this,"3D生理风险聚合柱状图_"+this.layerName.replace(" · ","_"))}
+      try{exportChartPng(this,"3D血糖偏高占比_"+this.layerName.replace(" · ","_"))}
       catch{showToast("柱状图尚未准备好，请稍后重试。","error")}
     };
     this.host.addEventListener("dblclick",()=>this.reset());
@@ -183,7 +191,7 @@ class RiskBars {
   changeView(viewControl){
     // A camera-only update reuses the last series in ECharts GL. Prevent it
     // from replaying that layer's old height interpolation on just the rims.
-    this.motion={from:this.bins,progress:Array(5).fill(1)};
+    this.motion={max:this.axis.max,from:this.bins,progress:Array(5).fill(1)};
     this.until=0;
     this.gl.setOption({grid3D:{viewControl},
       series:BarScale.ages.map((_,x)=>({id:"age-"+x,animation:false}))});
@@ -240,34 +248,37 @@ class RiskBars {
   }
   tooltip(b){
     return [Cohort.ages[b.x]+" · "+Cohort.levels[b.y],this.layerName,
-      "患病率　"+b.rate.toFixed(2)+"%","平均模型风险分　"+b.risk.toFixed(2),
-      "患病 "+b.cases.toLocaleString()+" 人 / 样本 "+b.n.toLocaleString()+" 人"].join("\n");
+      "血糖偏高占比（含很高）　"+b.glucoseRate.toFixed(2)+"%",
+      "偏高 "+b.high.toLocaleString()+" 人 · 很高 "+b.veryHigh.toLocaleString()+" 人",
+      "合计 "+(b.high+b.veryHigh).toLocaleString()+" 人 / 样本 "+b.n.toLocaleString()+" 人",
+      "平均模型风险分　"+b.risk.toFixed(2)].join("\n");
   }
-  update(bins,by,index,available){
-    const was=this.bins;
+  update(bins,by,index,available,axis=RiskBars.glucoseAxis([bins])){
+    const was=this.bins,stableScale=this.axis.max===axis.max;
+    this.axis=axis;
     const layer=RiskBars.labels[by][index];
-    this.layerName=(by==="bmi"?"BMI":"胆固醇")+" · "+layer;
+    this.layerName=by==="all"?layer:(by==="bmi"?"BMI":"胆固醇")+" · "+layer;
     this.bins=bins;
     this.hot=-1;
     const valid=bins.filter(b=>b.n);
     this.total=valid.reduce((sum,b)=>sum+b.n,0);
-    const cases=valid.reduce((sum,b)=>sum+b.cases,0);
-    const peak=valid.slice().sort((a,b)=>b.rate-a.rate||b.n-a.n)[0];
+    const elevated=valid.reduce((sum,b)=>sum+b.high+b.veryHigh,0);
+    const peak=valid.slice().sort((a,b)=>b.glucoseRate-a.glucoseRate||b.n-a.n)[0];
     const chip=(label,value)=>{
       const span=document.createElement("span"),text=document.createElement("b");
       text.textContent=value;span.append(label+" ",text);return span;
     };
     $("terrain-info").replaceChildren(
-      chip(this.layerName,by==="bmi"?"("+RiskBars.bmiRanges[index]+" kg/m²)":""),
+      ...(by==="all"?[]:[chip(this.layerName,by==="bmi"?"("+RiskBars.bmiRanges[index]+" kg/m²)":"")]),
       chip("样本",this.total.toLocaleString()+" 人"),
-      chip("组内患病率",this.total?(cases/this.total*100).toFixed(2)+"%":"—"),
-      chip("最高分箱",peak?peak.rate.toFixed(1)+"% · "+BarScale.ages[peak.x]+" 岁 / "+BarScale.short[peak.y]+"（"+peak.n.toLocaleString()+" 人）":"—"));
+      chip("偏高及很高",this.total?elevated.toLocaleString()+" 人（"+(elevated/this.total*100).toFixed(2)+"%）":"—"),
+      chip("最高占比",peak?peak.glucoseRate.toFixed(1)+"% · "+BarScale.ages[peak.x]+" 岁 / "+BarScale.short[peak.y]+"（"+peak.n.toLocaleString()+" 人）":"—"));
     $("bar-empty").hidden=!!this.total;
-    $("bar-empty").textContent=available?"当前分层暂无样本，请切换分层或筛选条件":"暂未取得样本明细";
+    $("bar-empty").textContent=available?"当前范围暂无有效样本，请调整筛选条件":"暂未取得样本明细";
     $("land-spin").disabled=$("bars-png").disabled=!this.total;
-    this.host.setAttribute("aria-label",this.layerName+"，"+this.total+" 人，"+valid.length+" 个有效分箱。柱高为患病率，颜色为平均模型风险分。拖动旋转，滚轮缩放，双击复位。");
-    const animate=!!this.total&&was.some(b=>b.n)&&this.visible&&!this.reduced.matches&&
-      bins.some((b,i)=>b.n!==was[i]?.n||b.rate!==was[i]?.rate||b.risk!==was[i]?.risk);
+    this.host.setAttribute("aria-label",this.layerName+"，"+this.total+" 人，"+valid.length+" 个有效分箱。柱高为血糖偏高占比（含很高），颜色为平均模型风险分。拖动旋转，滚轮缩放，双击复位。");
+    const animate=stableScale&&!!this.total&&was.some(b=>b.n)&&this.visible&&!this.reduced.matches&&
+      bins.some((b,i)=>b.n!==was[i]?.n||b.glucoseRate!==was[i]?.glucoseRate||b.risk!==was[i]?.risk);
     this.drawKey();
     if(!this.gl&&!this.backup&&this.total)this.init();
     if(this.backup){this.backup.update(bins,animate);this.backup.rotate(this.moving);return}
@@ -282,7 +293,7 @@ class RiskBars {
     if(this.gl&&this.total&&this.motion)GlassBars.render(this.gl,this.rims,this.bins,this.motion,this.hot);
   }
   renderGL(animate,was){
-    const motion=this.motion={from:was,progress:Array(5).fill(1)};
+    const motion=this.motion={max:this.axis.max,from:was,progress:Array(5).fill(1)};
     const [boxWidth,boxDepth,boxHeight]=GlassBars.box;
     const opacity=isDark() ? .43 : .51;
     const small=this.small;
@@ -299,7 +310,7 @@ class RiskBars {
         id:"age-"+x,name:label+" 岁",type:"bar3D",coordinateSystem:"cartesian3D",
         data:bins.map(b=>({
           name:b.x+":"+b.y,
-          value:[b.x,b.y,b.rate,b.risk,b.n],
+          value:[b.x,b.y,b.glucoseRate,b.risk],
           itemStyle:{color:BarScale.color(b.risk),opacity}
         })),
         encode:{x:0,y:1,z:2},barSize:GlassBars.size,shading:"lambert",bevelSize:0,
@@ -324,7 +335,7 @@ class RiskBars {
         }},
       xAxis3D:{type:"category",name:"",data:BarScale.ages,axisLabel:labels},
       yAxis3D:{type:"category",name:"",data:this.host.clientHeight<430||this.host.clientWidth<630?BarScale.short:BarScale.pressure,axisLabel:labels},
-      zAxis3D:{type:"value",name:"",min:0,max:100,interval:20,axisLabel:{...labels,formatter:v=>v+"%"}},
+      zAxis3D:{type:"value",name:"",min:0,max:this.axis.max,interval:this.axis.step,axisLabel:{...labels,formatter:v=>v+"%"}},
       grid3D:{show:true,boxWidth,boxDepth,boxHeight,viewControl,
         axisLine,axisTick:{show:false},axisPointer:{show:false},splitLine,
         light:{main:{intensity:.67,alpha:43,beta:30,shadow:false},ambient:{intensity:.7}},
@@ -375,7 +386,7 @@ class RiskBars {
       }
     }
     if(!small){
-      text("患病率 (%)",10,20,"left",12);
+      text("血糖偏高占比 (%)",10,20,"left",12);
       text("年龄段   ×   收缩压分级",10,h-16,"left");
     }
   }
@@ -395,7 +406,7 @@ class RiskBars {
     }
     g.drawImage(this.key,0,0);
     g.fillStyle=ink();g.font="bold "+(this.small?19:24)+"px 'Microsoft YaHei',sans-serif";g.textAlign="center";
-    g.fillText(this.layerName+"　·　"+this.total.toLocaleString()+" 人　·　年龄段 × 收缩压分级　·　柱高为患病率",w/2,h+36,w-30);
+    g.fillText(this.layerName+"　·　"+this.total.toLocaleString()+" 人　·　年龄段 × 收缩压分级　·　Z 血糖偏高占比（含很高）　·　颜色 平均模型风险分",w/2,h+36,w-30);
     return c.toDataURL("image/png");
   }
 }
@@ -447,7 +458,7 @@ class CanvasBars extends Plot {
       if(t>=1)return this.finish();
       this.values=rows.map((b,i)=>{
         const p=BarScale.wave(t,b.x),a=from[i];
-        return {...b,rate:a.rate+(b.rate-a.rate)*p,risk:a.n?a.risk+(b.risk-a.risk)*p:b.risk};
+        return {...b,glucoseRate:a.glucoseRate+(b.glucoseRate-a.glucoseRate)*p,risk:a.n?a.risk+(b.risk-a.risk)*p:b.risk};
       });
       this.draw();
       this.frame=requestAnimationFrame(move);
@@ -485,10 +496,14 @@ class CanvasBars extends Plot {
       this.line(project(0,q,0),project(1,q,0),mesh);
       this.line(project(q,farY,0),project(q,farY,1),mesh);
       this.line(project(farX,q,0),project(farX,q,1),mesh);
+    }
+    const {max,step}=this.owner.axis;
+    for(let value=0;value<=max;value+=step){
+      const q=value/max;
       this.line(project(0,farY,q),project(1,farY,q),mesh);
       this.line(project(farX,0,q),project(farX,1,q),mesh);
       const p=co*si>0?project(farX,nearY,q):project(nearX,farY,q);
-      title(i*20+"%",{x:p.x-6,y:p.y},"right");
+      title(value+"%",{x:p.x-6,y:p.y},"right");
     }
     const bars=this.values.filter(b=>b.n).map(b=>({...b,cx:(b.x+.5)/5,cy:(b.y+.5)/5}));
     bars.sort((a,b)=>depth(a.cx,a.cy)-depth(b.cx,b.cy));
@@ -496,7 +511,7 @@ class CanvasBars extends Plot {
     const scale=Cohort.clamp(this.h/352,.82,1.5),dark=isDark();
     for(const b of bars){
       const layer=z=>signs.map(([dx,dy])=>project(b.cx+dx*r,b.cy+dy*r,z));
-      const faces=GlassBars.draw(g,layer(0),layer(b.rate/100),BarScale.color(b.risk),scale,dark,false);
+      const faces=GlassBars.draw(g,layer(0),layer(b.glucoseRate/this.owner.axis.max),BarScale.color(b.risk),scale,dark,false);
       const info=this.owner.tooltip(this.rows[b.y*5+b.x]);
       for(const path of faces)this.points.push({path,info});
     }

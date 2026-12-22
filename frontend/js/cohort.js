@@ -88,16 +88,29 @@ const Cohort = (() => {
     }
     return bins;
   }
-  // Match the BMI classification in the V2 model. Bins stay in row-major order
-  // even when a filter removes an entire age group or pressure category.
-  function riskLayers(rows,by){
-    const bmi=by==="bmi";
-    const slices=Array.from({length:bmi?4:3},()=>[]);
-    for(const r of rows){
-      const level=bmi?(r.bmi<18.5?0:r.bmi<24?1:r.bmi<28?2:3):r.cholesterol-1;
-      slices[level]?.push(r);
+  // Chart 01 uses gluc, independently of the cardio outcome in chart 02.
+  // Fixed positions preserve empty bins and align the glass rims across filters.
+  function riskLayers(rows,by="all"){
+    const count=by==="all"?1:by==="bmi"?4:3;
+    const layers=Array.from({length:count},()=>Array.from({length:25},(_,i)=>({
+      x:i%5,y:Math.floor(i/5),n:0,high:0,veryHigh:0,glucoseRate:0,risk:0
+    })));
+    for(const row of rows){
+      if(row.gluc!==1&&row.gluc!==2&&row.gluc!==3)continue;
+      const k=by==="all"?0:by==="cholesterol"?row.cholesterol-1:
+        row.bmi<18.5?0:row.bmi<24?1:row.bmi<28?2:3;
+      const bin=layers[k]?.[ageBin(row.age_years)+5*systolicBin(row.ap_hi)];
+      if(!bin)continue;
+      bin.n++;
+      if(row.gluc===2)bin.high++;
+      if(row.gluc===3)bin.veryHigh++;
+      bin.risk+=row.risk_score;
     }
-    return slices.map(slice=>matrix(slice,true));
+    for(const layer of layers)for(const b of layer)if(b.n){
+      b.glucoseRate=round(100*(b.high+b.veryHigh)/b.n);
+      b.risk=round(b.risk/b.n);
+    }
+    return layers;
   }
   function analytics(rows) {
     const sample=[], links=new Map(), groups=[Array(7).fill(0),Array(7).fill(0)];

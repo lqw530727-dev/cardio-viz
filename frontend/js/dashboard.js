@@ -5,7 +5,7 @@ const charts = {
   heatmap: null,
   terrain:null, motion:null, sankey:null, explorer:null
 };
-let explorerRows=[],source=[],extra=[],streamTimer,activeParams=new URLSearchParams(),barPool=[],barLayers=[];
+let explorerRows=[],source=[],extra=[],streamTimer,activeParams=new URLSearchParams(),barPool=[],barLayers=[],barAxis;
 let ready=false,requestId=0,cholTimer,driftChart;
 const SANKEY_NODE_COLORS = {
   女性: "#ec4899",
@@ -180,15 +180,25 @@ function renderAll(){
   if(extra.length)$("stream-info").textContent=`数据流演示 · 已加入 ${extra.length.toLocaleString()} 条高龄患病模拟样本，当前筛选命中 ${rows.filter(r=>r.id<0).length} 条。风险分沿用抽样源，停止即还原。`;
 }
 function prepareLayers(){
-  const by=$("layer-by").value,bmi=by==="bmi";
+  const by=$("layer-by").value,bmi=by==="bmi",all=by==="all";
   const preset=activeParams.get("cholesterol");
-  const pool=bmi&&preset?barPool.filter(r=>r.cholesterol===+preset):barPool;
+  const pool=by!=="cholesterol"&&preset?barPool.filter(r=>r.cholesterol===+preset):barPool;
   barLayers=Cohort.riskLayers(pool,by);
   const range=$("chol-range"),options=$("layer-options");
+  barAxis=RiskBars.glucoseAxis(barLayers);
+  $("layer-player").classList.toggle("overall",all);
+  $("glucose-definition").hidden=!all;
+  $("layer-options").hidden=$("chol-play").hidden=$("layer-scale").hidden=all;
   range.max=barLayers.length;
-  range.disabled=$("chol-play").disabled=!rowsValid;
-  if(!rowsValid)stopChol();
-  $("layer-caption").textContent=bmi?"BMI":"胆固醇";
+  range.disabled=$("chol-play").disabled=all||!rowsValid;
+  if(!rowsValid||all)stopChol();
+  if(all){
+    range.value=1;
+    options.dataset.by=by;
+    options.replaceChildren();
+    renderLayer();
+    return;
+  }
   range.setAttribute("aria-label",bmi?"BMI 分级":"胆固醇等级");
   if(options.dataset.by!==by){
     options.dataset.by=by;
@@ -206,11 +216,11 @@ function renderLayer(){
   if(!barLayers.length)return;
   const range=$("chol-range"),by=$("layer-by").value,i=+range.value-1;
   range.setAttribute("aria-valuetext",RiskBars.labels[by][i]);
-  range.style.setProperty("--fill",i*100/(barLayers.length-1)+"%");
+  range.style.setProperty("--fill",i*100/Math.max(1,barLayers.length-1)+"%");
   Array.from($("layer-options").children).forEach((btn,k)=>{
     btn.setAttribute("aria-pressed",String(k===i));btn.disabled=!rowsValid;
   });
-  charts.terrain.update(barLayers[i],by,i,rowsValid);
+  charts.terrain.update(barLayers[i],by,i,rowsValid,barAxis);
 }
 function renderKPIs(ov){
   const n=ov.total_count;
@@ -606,7 +616,7 @@ async function exportDashboardReport(){
       const key=card.dataset.chart;
       const number=card.querySelector(".chart-number")?.textContent;
       const title=card.querySelector(".chart-title, #explorer-title").textContent;
-      const detail=key==="terrain"?" · 柱高为患病率，颜色为平均模型风险分 · "+charts.terrain.layerName:
+      const detail=key==="terrain"?" · Z 血糖偏高占比（含很高） · 颜色 平均模型风险分 · "+charts.terrain.layerName:
         key==="motion"?" · "+charts.motion.sourceLabel+" · "+$("age-label").textContent:"";
       return chartImage((number?number+"  ":"")+title+detail,charts[key]);
     });
@@ -633,7 +643,7 @@ function stopChol(){
   $("chol-play").textContent="▷ 播放";$("chol-play").setAttribute("aria-pressed","false");
 }
 $("chol-play").onclick=()=>{
-  if(cholTimer)return stopChol();
+  if(cholTimer||barLayers.length<2)return stopChol();
   $("chol-play").textContent="Ⅱ 暂停";$("chol-play").setAttribute("aria-pressed","true");
   const advance=()=>{
     if(!barLayers.length||document.hidden||loading)return;
@@ -645,7 +655,10 @@ $("chol-play").onclick=()=>{
 $("layer-by").onchange=()=>{
   stopChol();
   const range=$("chol-range");
-  range.value=$("layer-by").value==="bmi"?2:activeParams.get("cholesterol")||1;
+  // Restore the range before changing its value after the single overall view.
+  const by=$("layer-by").value;
+  range.max=RiskBars.labels[by].length;
+  range.value=by==="bmi"?2:by==="all"?1:activeParams.get("cholesterol")||1;
   prepareLayers();
 };
 $("chol-range").oninput=()=>{stopChol();renderLayer()};
