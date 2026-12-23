@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+ <linearGradient id="floorFade" x2="0" y2="1"><stop stop-color="#000"/><stop offset=".34" stop-color="#343434"/><stop offset=".72" stop-color="#c4c4c4"/><stop offset="1" stop-color="#565656"/></linearGradient>
+ <mask id="floorMask"><path d="M0 0H1920V1080H0Z" fill="url(#floorFade)"/></mask>
+ <radialGradient id="sideGlow"><stop stop-color="#59baff" stop-opacity=".33"/><stop offset=".51" stop-color="#3b8dbb" stop-opacity=".18"/><stop offset="1" stop-color="#2376a1" stop-opacity="0"/></radialGradient>
+ <linearGradient id="line" x2="0" y2="1"><stop stop-color="#528bb3" stop-opacity="0"/><stop offset=".55" stop-color="#629ec6" stop-opacity=".24"/><stop offset="1" stop-color="#7fc5e3" stop-opacity=".42"/></linearGradient>
+</defs>
+<ellipse cx="237" cy="660" rx="547" ry="451" fill="url(#sideGlow)" opacity=".69"/>
+<ellipse cx="1746" cy="699" rx="593" ry="423" fill="url(#sideGlow)" opacity=".47"/>
+<ellipse cx="1008" cy="880" rx="900" ry="261" fill="url(#sideGlow)" opacity=".60"/>
+<g mask="url(#floorMask)" stroke="url(#line)" stroke-width="1.3" fill="none">
+ <path d="M960 613L-1050 1080M960 613L-420 1080M960 613L122 1080M960 613L490 1080M960 613V1080M960 613L1430 1080M960 613L1798 1080M960 613L2340 1080M960 613L2970 1080"/>
+ <path d="M0 808H1920M0 860H1920M0 938H1920M0 1053H1920" opacity=".62"/>
+</g>
+</svg>

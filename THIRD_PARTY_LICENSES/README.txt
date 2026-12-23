@@ -1,0 +1,1 @@
+﻿Third-party component notices from the validated build environment. ECharts and ECharts GL notices are in frontend/js/. Python and PyInstaller notices below.

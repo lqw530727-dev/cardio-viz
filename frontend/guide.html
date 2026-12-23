@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e938f'/%3E%3Cpath d='M3 17h7l3-8 5 15 3-7h8' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<script>
+try {
+  const stored = localStorage.getItem("cv-theme");
+  if (stored === "dark" || stored === "light") document.documentElement.dataset.theme=stored;
+} catch {}
+</script>
+<style>html{background-color:#f1f6fa;color-scheme:light}html[data-theme="dark"]{background-color:#091323;color-scheme:dark}</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f3f7fc" />
+  <title>使用指南 - CardioViz</title>
+  <link rel="stylesheet" href="css/style.css?v=3.8.0-design.1" />
+
+<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-light.1"/>
+</head>
+<body class="guide-page cv-design">
+  <nav class="navbar" aria-label="主导航">
+    <a class="nav-brand" href="index.html" aria-label="CardioViz 首页">
+      <span class="nav-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 33S5 24.2 5 14.2C5 8.1 12.4 5.1 20 13.1c7.6-8 15-5 15 1.1C35 24.2 20 33 20 33Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 20h8l3-6 5 13 4-7h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="nav-brand-copy"><strong>CardioViz</strong><small>心血管疾病智能分析平台</small></span>
+    </a>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">数据分析大屏</a>
+      <a href="manage.html" class="nav-link">患者数据管理</a>
+      <a href="predict.html" class="nav-link">风险预测</a>
+      <a href="guide.html" class="nav-link active" aria-current="page">使用指南</a>
+    </div>
+    <div class="nav-utilities"><button class="btn" id="theme-switch" type="button" aria-label="切换深浅主题"></button><div class="ws-status" title="后台实时连接状态">
+      <span id="ws-dot" class="ws-dot"></span>
+      <span id="ws-text">连接后台中...</span>
+    </div>
+  </div></nav>
+  <main class="container guide-container">
+    <header class="guide-hero"><div class="guide-eyebrow">DOCUMENTATION · QUICK START</div><h1>系统使用指南</h1><p>从安装与启动开始，了解数据分析、记录管理、风险评估及报告导出。</p><div class="guide-actions"><button class="btn btn-primary" type="button" onclick="window.print()">打印指南</button><a class="btn btn-outline" href="index.html">进入数据大屏</a></div></header>
+    <div class="guide-layout">
+      <aside class="card guide-toc"><strong>本页目录</strong><a href="#start">01 · 安装与启动</a><a href="#overview">02 · 页面功能</a><a href="#fields">03 · 数据字段</a><a href="#charts">04 · 图表交互</a><a href="#prediction">05 · 风险预测</a><a href="#records">06 · 数据管理</a><a href="#faq">07 · 常见问题</a></aside>
+      <article class="guide-content">
+        <section class="card guide-section" id="start">
+          <span class="guide-step">01 / QUICK START</span><h2>安装与启动（两种方式）</h2>
+          <p>CardioViz 支持 Windows 64 位。直接使用软件请选择方式 A；需要阅读或修改代码请选择方式 B。</p>
+          <div class="guide-module"><h3>方式 A · 免安装 EXE（推荐）</h3>
+            <ol>
+              <li>下载完整 <code>CardioViz-3.8-Windows-x64.zip</code> 并解压至可写的文件夹。公开发行包不附数据和模型；首次使用请从 <a href="https://www.kaggle.com/datasets/sulianova/cardiovascular-disease-dataset" target="_blank" rel="noopener noreferrer">原始数据来源（Kaggle）</a> 自行合法取得并解压 <code>cardio_train.csv</code>，放入 <code>CardioViz\data\cardio_train.csv</code>。</li>
+              <li>打开解压后的 <code>CardioViz</code> 文件夹，双击 <code>CardioViz.exe</code>。首次会自动清洗数据、训练模型并生成数据库，可能需要数分钟；后续启动直接加载本机生成的文件。保留同目录的 <code>_internal</code>、<code>data</code>、<code>models</code> 和 <code>frontend</code> 文件夹，无需另行安装 Python、Git 或依赖。</li>
+            </ol>
+          </div>
+          <div class="guide-module"><h3>方式 B · GitHub 源码运行</h3>
+            <ol>
+              <li>安装 64 位 Python 3.13.9 和 Git；也可在 <a href="https://github.com/lqw530727-dev/cardio-viz" target="_blank" rel="noopener noreferrer">CardioViz 官方 GitHub 项目</a> 点击 Code → Download ZIP 下载完整源码。</li>
+              <li>在目标父目录打开 PowerShell，拉取并进入项目：<br/><code>git clone https://github.com/lqw530727-dev/cardio-viz.git</code><br/><code>cd cardio-viz</code><br/>若采用源码 ZIP，解压后直接进入包含 <code>backend</code>、<code>frontend</code> 和 <code>requirements.txt</code> 的目录。</li>
+              <li>创建环境并安装依赖（首次安装需联网）：<br/><code>py -3.13 -m venv .venv</code><br/><code>.\.venv\Scripts\python.exe -m pip install -r requirements.txt</code><br/>若没有 <code>py</code> 命令，确认 <code>python --version</code> 为 3.13.9 后，可用 <code>python -m venv .venv</code>。</li>
+              <li>启动源码版：<br/><code>.\.venv\Scripts\python.exe backend\run_app.py</code></li>
+            </ol>
+          </div>
+          <div class="guide-callout">两种方式都会启动本机服务并自动打开默认浏览器。默认地址为 <code>http://127.0.0.1:8000/</code>，端口占用时以启动窗口显示的地址为准。点击“进入分析平台”，等待右上角显示“实时同步已连接”。使用过程中保持程序窗口运行；退出时关闭程序窗口，再次启动无需重新安装。</div>
+        </section>
+        <section class="card guide-section" id="overview">
+          <span class="guide-step">02 / MODULES</span><h2>页面功能</h2>
+          <div class="guide-module"><h3>数据分析大屏</h3><p>顶部统计卡显示当前筛选范围内的样本数、患病率、平均收缩压与高风险占比。使用脉压差 × BMI 风险分布、患病率热力矩阵、体型气泡、雷达、自定义探索、分布对比、动态气泡及桑基图分析群体差异；筛选、联动与记录变更均可更新结果。</p></div>
+          <div class="guide-module"><h3>患者数据管理</h3><p>查询、分页、新增、编辑、删除患者记录，生成或导入 CSV、导出记录。变更后大屏自动同步。</p></div>
+          <div class="guide-module"><h3>风险预测</h3><p>录入个人健康特征，查看模型风险概率、衍生指标与 SHAP 贡献；切换干预模拟，比较不同情景、规划最小代价方案并使用 AI 健康顾问。</p></div>
+          <div class="guide-module"><h3>使用指南</h3><p>查看安装、字段、交互、数据管理、AI 配置及常见问题，点击“打印指南”可打印或保存 PDF。顶部主题开关可切换深色或浅色，偏好保存在本浏览器中。</p></div>
+        </section>
+        <section class="card guide-section" id="fields"><span class="guide-step">03 / DATA DICTIONARY</span><h2>数据字段说明</h2><div class="guide-table-wrap"><table><thead><tr><th>字段</th><th>含义</th><th>说明</th></tr></thead><tbody><tr><td>age / age_years</td><td>年龄</td><td>岁</td></tr><tr><td>gender</td><td>性别</td><td>1 女性，2 男性</td></tr><tr><td>height / weight</td><td>身高 / 体重</td><td>cm / kg</td></tr><tr><td>ap_hi / ap_lo</td><td>收缩压 / 舒张压</td><td>mmHg</td></tr><tr><td>cholesterol</td><td>胆固醇等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>gluc</td><td>血糖等级</td><td>1 正常，2 偏高，3 很高</td></tr><tr><td>smoke / alco / active</td><td>吸烟 / 饮酒 / 运动</td><td>0 否，1 是</td></tr><tr><td>cardio</td><td>患病标签</td><td>0 未患病，1 患病</td></tr><tr><td>bmi / pulse_pressure</td><td>BMI / 脉压差</td><td>系统计算，kg/m² / mmHg</td></tr><tr><td>age_group / bp_level</td><td>年龄段 / 综合血压分级</td><td>系统根据年龄与血压计算</td></tr><tr><td>risk_score</td><td>模型风险评分</td><td>系统计算，0–100 分</td></tr></tbody></table></div></section>
+        <section class="card guide-section" id="charts"><span class="guide-step">04 / INTERACTION</span><h2>图表交互操作</h2><ul>
+<li>全局筛选可组合性别、年龄段、综合血压分级、收缩压区间、胆固醇、吸烟史和患病状态。设置后点击“应用筛选”。</li>
+<li>01 脉压差 × BMI 风险分布含 7 × 8 个区间。脉压差由收缩压减舒张压得到，BMI 显示 18 至不足 38。柱高是平均模型评分（0–100 分），柱色是样本患病率（0–100%）。无样本格留空，少于 30 人的格子用窄淡柱标记。</li>
+<li>图下可切换胆固醇等级。悬停显示样本数、患病数、平均评分、样本患病率以及评分减患病率的差值。这些是当前数据的组内对照。默认点击柱体可按脉压差、BMI 和当前胆固醇档位联动筛选。点击“三档对照”，再点击任意有样本的柱体，底部按同一脉压差 × BMI 区间显示三档胆固醇的样本量、平均模型评分和实测患病率；点击另一柱可更换区间，切换胆固醇档位保持选格。对照沿用其他全局筛选，仅比较本图，不改变全局条件；忽略全局胆固醇筛选及原圈选限制。无样本显示“—”，不足 30 人标记低样本；若按患病状态筛选，有样本的患病率将固定为 0% 或 100%。点击“退出三档对照”恢复柱体联动，重置条件也会退出对照。每张图右上可全屏查看。</li>
+<li>02 热力矩阵按年龄段和综合血压分级显示患病率。蓝色至珊瑚红对应 0% 至 100%，灰格无样本。点击有效色块可联动筛选。</li>
+<li>03 血压-体型多维气泡图用气泡大小区分 BMI，形状表示胆固醇等级。点击气泡可筛选患病状态。</li>
+<li>04 雷达图对比两组人群的六项指标均值。</li>
+<li>05 自定义探索可切换 X、Y 轴、颜色和点大小，点击散点按患病状态筛选。</li>
+<li><b>图 03 和 05 的点图展示：</b>两张卡片分别设置“展示”“数量”和“应用”。全量模式绘制当前筛选范围内的全部记录；抽样模式默认 1,200 条，可输入任意正整数，点击“应用”按患病状态 × 胆固醇等级组合分层、固定种子（42）不放回抽样。数量足够时每个非空层至少一条，抽样数量达到筛选人数时全画。两图设置互不影响，统计始终按全部匹配记录计算；图中显示统计数和实际绘图数。大量点分批绘制，完成后可导出。</li>
+<li>06 分布对比按全部筛选记录计算。四组分裂小提琴图左青右红，对比未患病与患病人群。每项指标两侧用相同带宽估计组内密度，白点是中位数，箱体是第 25 至 75 百分位，须线为第 5 至 95 百分位。点击“完整范围”可查看极端值所在区间。每条堆叠条的分母是该等级的样本数。</li>
+
+<li>07 动态气泡图默认使用实测分组，前后各两岁的窗口至少包含 5 人。有效年龄帧随当前数据与筛选条件变化；缺年或缺组时轨迹断开，单帧不可播放。久坐表示未规律运动。图中比较的是不同年龄人群，不能解读为个人随访。合成演示独立覆盖 30–65 岁。</li>
+<li>08 桑基图用流线宽度表示人数，悬停可查看各段流量。</li>
+<li><b>实时同步：</b>在同一系统地址打开大屏和患者数据管理两个标签页。管理页点击“+ 新增患者记录”，填写指标与患病状态后点击“保存并同步更新”；大屏无需手动刷新即可更新当前筛选范围的统计和图表。编辑、删除和 CSV 导入也会触发同步。</li>
+<li>图 02–08 可单独“导出 PNG”，图 01 支持“导出旋转视频”；“导出分析 PDF”保存当前筛选的指标与八张图表。等待点图绘制与数据同步完成后导出。</li>
+</ul></section>
+        <section class="card guide-section" id="prediction"><span class="guide-step">05 / MODEL</span><h2>风险预测操作</h2><ol><li>初次表单为空，灰色数字是示例提示。右侧默认预览低风险示例，点击顶部示例可切换预览并保留个人草稿。填写全部指标后点击开始风险预测。编辑后需重新评估，才能导出或提问。</li>
+<li>干预模拟使用当前示例或最新的个人评估作为原始评估（基线）。打开“戒烟／不吸烟”表示模拟不吸烟，打开“戒酒／不饮酒”表示模拟不饮酒，打开“规律运动”表示模拟规律运动。开关旁统一显示当前模拟状态与括号内原始评估状态，例如“模拟不饮酒（原饮酒）”；调整不会修改原始评估。可修改体重、收缩压、舒张压、胆固醇、血糖、吸烟、饮酒和运动状态。灰针与虚线表示基线，锁形标记表示模型设定的不可变特征。</li>
+<li>输入 5%–95% 的目标，点击一键规划。模型在有限候选中搜索，最多返回三种方案。戒烟与戒酒的相对代价均为 1.10 分，每改变一类因素另计 0.25 分；自动规划不会建议开始吸烟或饮酒。点击卡片同步全部参数并重新试算。未达标时会明确提示。重置可恢复原始评估。</li>
+<li>导出评估 PDF 包含原始评估、当前模拟、已生成的方案和可视化快照。SHAP 数值为模型贡献值，风险变化用百分点表示。</li>
+<li>健康顾问位于表单下方，在模拟模式中默认折叠；未配置在线模型时仍可查看本地规则摘要。完成个人评估后，配置在线服务即可点击“生成 AI 建议”或输入问题，确认发送后可继续追问、停止回复或清空对话。切换示例或更改指标会清空旧会话。</li>
+<li>仅勾选保存并提交基础评估才会入库。保存记录的标签由模型评分是否达到 50% 生成，保存后大屏同步更新。</li></ol><h3>在线 AI 健康顾问配置</h3><p>EXE 版在 <code>CardioViz.exe</code> 同目录使用 <code>llm_config.json</code>（可由 <code>llm_config.example.json</code> 复制创建）；源码版在 <code>backend</code> 目录创建同名 UTF-8 JSON。填入模型服务的 <code>API_KEY</code>、<code>BASE_URL</code>、<code>MODEL_NAME</code> 等配置，刷新页面即可。在线问答需要网络与有效配置；基础分析、预测、模拟和规划可本地运行。</p><div class="guide-callout warning">本系统用于心血管健康数据的辅助分析，不用于临床诊断或治疗。</div></section>
+        <section class="card guide-section" id="records"><span class="guide-step">06 / DATA MANAGEMENT</span><h2>患者数据管理</h2><ul><li>使用筛选栏查询记录，支持记录 ID、性别、年龄段、血压分级、胆固醇、吸烟状态、年龄范围和患病状态。年龄段与年龄范围同时设置时取交集。</li><li>新增或编辑记录时，检查输入范围及收缩压、舒张压逻辑关系。</li><li>顶部指标统计所有匹配记录。打开“导入 / 生成数据”，选择文件或从当前数据库抽样生成模拟 CSV。可下载、预览，点击开始导入才会提交。生成的模拟数据含模拟患病标签，可先下载预览，按需导入。</li><li>同源浏览器保存最近一次导入前后的全库汇总，回到大屏点击“对比导入前后”，虚线表示导入前。此处不应用大屏筛选。</li><li>CSV 导入支持追加或替换模式；先查看文件预览，确认首行英文字段、编码、取值范围符合提示；点击“开始导入”才写入数据。</li><li>筛选后点“查询”，再点“全选筛选结果”可跨页选中所有匹配记录。表头只控制本页，逐行勾选可跨页保留，切换筛选条件会清空选择。批量删除前核对选中条数，确认后提交。导入替换或删除前可按需备份；支持导出全部 CSV（全库记录）。停服后备份数据库：EXE 版 <code>data/cardio.db</code>，源码版 <code>backend/data/cardio.db</code>，同时保留同目录辅助文件。</li></ul></section>
+        <section class="card guide-section" id="faq">
+          <span class="guide-step">07 / FAQ</span><h2>常见问题</h2>
+          <details><summary>启动时提示缺少文件怎么办？</summary><p>EXE 版检查软件包是否完整解压，确认 data、models、_internal 和 frontend 与程序同目录；源码版检查 backend/data、backend/models 和 frontend 是否存在。</p></details>
+          <details><summary>页面提示无法连接后台怎么办？</summary><p>确认程序窗口仍在运行，并按窗口显示的本机地址访问。端口占用时系统会尝试其他端口；按 Ctrl+F5 可重新加载页面。</p></details>
+          <details><summary>图表没有数据或正在绘制怎么办？</summary><p>重置筛选条件并刷新数据。全量点图较多时需要等待分批绘制，完成后可导出；希望快速探索可切换对应卡片的抽样模式。</p></details>
+          <details><summary>实时同步状态断开怎么办？</summary><p>确认本机程序仍在运行，页面会自动尝试重新连接；必要时按“刷新数据”。</p></details>
+          <details><summary>导入 CSV 失败怎么办？</summary><p>检查 UTF-8 编码、英文逗号分隔、字段名及取值范围，查看导入结果再更新数据。</p></details>
+          <details><summary>AI 健康顾问显示离线怎么办？</summary><p>参照第 05 节配置在线模型，检查网络、服务地址、模型名称、API Key 是否有效及账户额度。基础分析和预测仍可本地使用。</p></details>
+          <details><summary>报告或图表导出按钮不可用怎么办？</summary><p>数据大屏等待点图绘制与数据同步完成。风险预测页先完成基础评估，等待模拟或规划结果更新。</p></details>
+        </section>
+      </article>
+    </div>
+    <footer class="manage-footer">CardioViz · 系统使用指南 <span>CardioViz 3.8 · 操作手册</span></footer>
+  </main>
+  <script src="js/common.js?v=3.8.0-light.1"></script><script src="js/guide.js?v=3.6.0"></script><script>connectLiveUpdates()</script>
+</body>
+</html>

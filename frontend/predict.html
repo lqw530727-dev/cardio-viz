@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e938f'/%3E%3Cpath d='M3 17h7l3-8 5 15 3-7h8' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<script>
+try {
+  const stored = localStorage.getItem("cv-theme");
+  if (stored === "dark" || stored === "light") document.documentElement.dataset.theme=stored;
+} catch {}
+</script>
+<style>html{background-color:#f1f6fa;color-scheme:light}html[data-theme="dark"]{background-color:#091323;color-scheme:dark}</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>疾病风险预测 - CardioViz 心血管疾病智能分析系统</title>
+  <link rel="stylesheet" href="css/style.css?v=3.8.0-alco.1" />
+  <script src="js/echarts.min.js"></script>
+
+<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-light.1"/>
+</head>
+<body class="predict-page cv-design">
+  <nav class="navbar" aria-label="主导航">
+    <a class="nav-brand" href="index.html" aria-label="CardioViz 首页">
+      <span class="nav-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 33S5 24.2 5 14.2C5 8.1 12.4 5.1 20 13.1c7.6-8 15-5 15 1.1C35 24.2 20 33 20 33Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 20h8l3-6 5 13 4-7h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="nav-brand-copy"><strong>CardioViz</strong><small>心血管疾病智能分析平台</small></span>
+    </a>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">数据分析大屏</a>
+      <a href="manage.html" class="nav-link">患者数据管理</a>
+      <a href="predict.html" class="nav-link active" aria-current="page">风险预测</a>
+      <a href="guide.html" class="nav-link">使用指南</a>
+    </div>
+    <div class="nav-utilities"><button class="btn" id="theme-switch" type="button" aria-label="切换深浅主题"></button><div class="ws-status" title="后台实时连接状态">
+      <span id="ws-dot" class="ws-dot"></span>
+      <span id="ws-text">连接后台中...</span>
+    </div>
+  </div></nav>
+
+  <main class="container predict-container">
+    <header class="predict-hero">
+      <div class="predict-hero-copy">
+        <div class="predict-eyebrow"><span></span> CARDIOVASCULAR RISK ASSESSMENT</div>
+        <h1 class="page-title">心血管疾病风险评估</h1>
+        <p class="page-subtitle">比较不同输入下的模型输出，查看关键因素与人群差异。仅用于课程演示。</p>
+      </div>
+      <div class="predict-hero-actions">
+        <button class="btn btn-outline" id="btn-preset-low" type="button"><span aria-hidden="true">↘</span> 低风险示例</button>
+        <button class="btn btn-outline" id="btn-preset-high" type="button"><span aria-hidden="true">↗</span> 高风险示例</button>
+        <button class="btn btn-primary" disabled id="predict-pdf" type="button">导出评估 PDF</button>
+      </div>
+    </header>
+
+    <div class="mode-line">
+<div class="segmented"><button id="base-mode" aria-pressed="true">基础评估</button><button id="sim-mode" aria-pressed="false">干预模拟模式</button></div>
+<div id="sim-tools" hidden><a href="#plan-box" class="btn btn-teal">规划方案 ↓</a> <button class="btn btn-outline" hidden id="sim-reset">↺ 重置初始值</button></div></div>
+<div id="benefit" class="notice" aria-live="polite" hidden></div>
+<div class="predict-layout" id="prediction-grid">
+<section class="card" id="sim-controls" hidden>
+<div class="row"><h2>可干预因素</h2><small>虚线标记原始评估值</small></div>
+<p id="fixed-info"></p>
+<div id="ranges"></div>
+<div id="metabolic"></div><div class="habit-explanation"><b>生活方式</b><small>原始评估（基线）为进入模拟前的对照；开关只改变当前模拟，原始评估不变。</small></div><div id="habits"></div>
+<div class="plan-box" id="plan-box"><div class="row"><h2>最小代价方案</h2><label>目标风险 ≤ <input type="number" min="5" required max="95" step="0.1" value="40" id="target"> %</label></div>
+<button class="btn btn-primary" id="plan">一键规划最小代价降险方案</button>
+<details><summary>搜索范围与代价怎么算？</summary>
+<p>以原始评估为起点，目标范围 5%–95%。后台比较体重、血压、吸烟、饮酒、运动、胆固醇和血糖组合，联动调整舒张压。年龄、性别、身高保持原值；自动规划不会建议开始吸烟、饮酒或停止规律运动。</p>
+<p>减重每 5 kg 计 1 分，收缩压每降 10 mmHg 计 1.05 分，戒烟、戒酒各 1.10 分，规律运动 0.75 分。胆固醇和血糖每降一级分别计 1.15 和 1 分，每类改变另计 0.25 分。分数为人为设定的相对代价，仅用于比较模型候选方案，不是医学标准或实际费用。</p></details>
+<div id="plan-status" role="status"></div><div id="plans"></div></div>
+</section>
+      <section class="card predict-form-card" aria-labelledby="form-heading">
+        <div class="section-heading">
+          <div class="section-icon" aria-hidden="true">＋</div>
+          <div><h2 id="form-heading">个人健康信息</h2><p>示例仅供预览，切换示例会保留已填内容。</p></div>
+          <span class="section-step">01 / INPUT</span>
+        </div>
+
+        <form id="predict-form" autocomplete="off" class="form-grid predict-form-grid">
+          <div class="form-group">
+            <label for="p-age">年龄 <span>岁</span></label>
+            <input class="form-control" type="number" step="0.1" id="p-age" required min="18" max="100" placeholder="例如 34" />
+            <small>建议范围：18–100 岁</small>
+          </div>
+          <div class="form-group">
+            <label for="p-gender">性别</label>
+            <select class="form-control" id="p-gender" required><option value="" selected disabled>请选择性别</option><option value="1">女性</option><option value="2">男性</option></select>
+            <small>请选择对应选项</small>
+          </div>
+          <div class="form-group">
+            <label for="p-height">身高 <span>cm</span></label>
+            <input class="form-control" type="number" id="p-height" required min="120" max="220" placeholder="例如 165" />
+            <small>建议范围：120–220 cm</small>
+          </div>
+          <div class="form-group">
+            <label for="p-weight">体重 <span>kg</span></label>
+            <input class="form-control" type="number" step="0.1" id="p-weight" required min="30" max="200" placeholder="例如 56" />
+            <small>建议范围：30–200 kg</small>
+            <div class="bmi-live" id="bmi-live" aria-live="polite">BMI 实时估算：--</div>
+          </div>
+
+          <div class="form-section-label"><span>血压指标</span><i></i></div>
+          <div class="form-group">
+            <label for="p-ap-hi">收缩压 <span>mmHg</span></label>
+            <input class="form-control" type="number" id="p-ap-hi" required min="70" max="240" placeholder="例如 112" />
+            <small>即高压，建议范围：70–240</small>
+          </div>
+          <div class="form-group">
+            <label for="p-ap-lo">舒张压 <span>mmHg</span></label>
+            <input class="form-control" type="number" id="p-ap-lo" required min="40" max="150" placeholder="例如 72" />
+            <small>即低压，建议范围：40–150</small>
+          </div>
+
+          <div class="form-section-label"><span>生化与生活方式</span><i></i></div>
+          <div class="form-group">
+            <label for="p-chol">胆固醇等级</label>
+            <select class="form-control" id="p-chol" required><option value="" selected disabled>请选择胆固醇等级</option><option value="1">1 · 正常</option><option value="2">2 · 偏高</option><option value="3">3 · 远高于正常</option></select>
+            <small>按照数据集定义选择等级</small>
+          </div>
+          <div class="form-group">
+            <label for="p-gluc">血糖等级</label>
+            <select class="form-control" id="p-gluc" required><option value="" selected disabled>请选择血糖等级</option><option value="1">1 · 正常</option><option value="2">2 · 偏高</option><option value="3">3 · 远高于正常</option></select>
+            <small>按照数据集定义选择等级</small>
+          </div>
+          <div class="form-group">
+            <label for="p-smoke">吸烟状态</label>
+            <select class="form-control" id="p-smoke" required><option value="" selected disabled>请选择吸烟状态</option><option value="0">否</option><option value="1">是</option></select>
+          </div>
+          <div class="form-group">
+            <label for="p-alco">饮酒状态</label>
+            <select class="form-control" id="p-alco" required><option value="" selected disabled>请选择饮酒状态</option><option value="0">否</option><option value="1">是</option></select>
+          </div>
+          <div class="form-group full-span">
+            <label for="p-active">规律运动</label>
+            <select class="form-control" id="p-active" required><option value="" selected disabled>请选择运动情况</option><option value="1">是 · 保持规律运动</option><option value="0">否 · 缺乏运动</option></select>
+          </div>
+
+          <label class="save-record-option full-span" for="p-save-db">
+            <input type="checkbox" id="p-save-db" />
+            <span class="save-record-check" aria-hidden="true">✓</span>
+            <span><strong>保存本次预测记录</strong><small>保存后，后台将预测值 ≥ 50% 的记录标为患病，其他标为未患病。该标签将参与统计。</small></span>
+          </label>
+          <button type="submit" class="btn btn-primary predict-submit full-span" id="btn-predict"><span aria-hidden="true">⌁</span> 开始风险预测</button>
+          <p class="form-footnote full-span">提交前请核对输入信息；收缩压必须大于舒张压。</p>
+        </form>
+      </section>
+
+      <div class="predict-results-column">
+        <section class="card result-overview-card" aria-labelledby="result-heading">
+          <div class="section-heading result-section-heading">
+            <div class="section-icon result-icon" aria-hidden="true">⌁</div>
+            <div><h2 id="result-heading">风险预测结果</h2><p id="saved-tip" aria-live="polite">正在加载低风险示例…</p></div>
+            <span class="section-step">02 / RESULT</span>
+          </div>
+          <div class="result-top-grid">
+            <div class="gauge-panel"><div id="chart-gauge" class="predict-gauge"></div></div>
+            <div class="derived-grid">
+              <div class="derived-box"><span class="derived-icon">◈</span><div class="label">综合风险等级</div><div class="val" id="res-level">--</div></div>
+              <div class="derived-box"><span class="derived-icon">⌁</span><div class="label">血压分级</div><div class="val" id="res-bp">--</div></div>
+              <div class="derived-box"><span class="derived-icon">◇</span><div class="label">体质指数 BMI</div><div class="val" id="res-bmi">--</div></div>
+              <div class="derived-box"><span class="derived-icon">↕</span><div class="label">脉压差</div><div class="val" id="res-pp">--</div></div>
+            </div>
+          </div>
+          <div id="gauge-delta"></div></section>
+
+        
+          <section class="card analysis-card" id="contribution-card">
+            <div class="chart-header">
+              <div><div class="chart-title">关键因素贡献分析</div><div class="chart-meta">SHAP 原始贡献值 · 以 0 为中心</div></div>
+              <button class="btn btn-sm btn-outline prediction-png" disabled type="button" onclick="exportChartPng(pCharts.shap, 'SHAP特征归因')">导出 PNG</button>
+            </div>
+            <div id="chart-shap" class="analysis-chart shap-chart"></div>
+            <div class="chart-legend-note"><span class="legend-dot positive"></span> 推高模型预测值 <span class="legend-dot negative"></span> 降低模型预测值 <span id="baseline-key" hidden>┄ 原始贡献　锁定项不可调</span></div>
+          </section>
+      </div>
+        <section class="card advisor" id="advisor" aria-labelledby="advisor-title">
+  <div class="row">
+    <div class="chart-heading-copy"><span class="section-icon" aria-hidden="true">✧</span>
+      <div><h2 id="advisor-title">AI 健康顾问</h2><p id="advisor-context">请先完成基础评估</p></div>
+    </div>
+    <div class="chart-actions"><span class="service-tag" id="advisor-status">正在检查服务</span>
+    <button type="button" class="btn btn-sm btn-outline" id="advisor-toggle" aria-controls="advisor-body" aria-expanded="true" hidden>收起</button></div>
+  </div>
+  <div id="advisor-body">
+  <div class="row advice-top">
+    <h3 id="advice-kind">健康管理建议</h3>
+    <button id="generate-advice" type="button" class="btn btn-sm btn-teal" hidden>生成 AI 建议</button>
+  </div>
+  <ul id="advice-list" class="advice-list" aria-live="polite"></ul>
+  <div id="conversation" role="log" aria-label="本次评估的问答记录"></div>
+  <div class="quick-asks">
+    <button type="button" class="btn btn-sm btn-outline">哪些指标影响最大？</button>
+    <button type="button" class="btn btn-sm btn-outline">如何理解 SHAP 贡献？</button>
+    <button type="button" class="btn btn-sm btn-outline" id="compare-plans" hidden>对比当前模拟与备选方案</button>
+  </div>
+  <form id="advisor-form">
+    <textarea id="question" rows="2" maxlength="800" placeholder="输入问题，或选择上方示例问题" aria-label="向健康顾问提问"></textarea>
+    <div class="advisor-note"><small id="advisor-disclosure"></small></div>
+    <div class="row">
+      <button type="button" class="btn btn-outline btn-sm" id="clear-chat">清空对话</button>
+      <button class="btn btn-teal" id="ask" disabled>发送问题</button>
+    </div>
+  </form>
+  </div>
+</section>
+<section class="card analysis-card" id="profile-card">
+            <div class="chart-header">
+              <div><div class="chart-title">个人指标与群体对比</div><div class="chart-meta">从 6 个维度对照健康群体与患病群体均值</div></div>
+              <button class="btn btn-sm btn-outline prediction-png" disabled type="button" onclick="exportChartPng(pCharts.radar, '个人群体雷达对比')">导出 PNG</button>
+            </div>
+            <div id="chart-user-radar" class="analysis-chart radar-chart"></div>
+            <div class="chart-legend-note">个人数据与后台群体统计对比</div>
+          </section>
+    </div>
+<p class="predict-disclaimer"><span aria-hidden="true">ⓘ</span> 本页面预测结果仅供健康风险评估参考，不能替代医生诊断；如有不适，请及时就医。</p>
+    <footer class="predict-privacy-note"><span aria-hidden="true">▣</span><strong>数据安全提示</strong><span>评估和模拟默认不入库。在线顾问会在你确认发送后将本次评估和问题交给后端配置的模型服务，请使用去标识的演示数据。</span></footer>
+  </main>
+
+  <script src="js/common.js?v=3.8.0-light.1"></script>
+  <script src="js/predict.js?v=3.8.0-alco.1"></script><script src="js/simulation.js?v=3.8.0-alco.1"></script><script src="js/advisor.js?v=3.8.0-format.1"></script>
+</body>
+</html>
+

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 1040" width="500" height="1040" preserveAspectRatio="none">
+<defs>
+  <linearGradient id="body" x1="0" y1="0" x2="1" y2=".22">
+    <stop stop-color="#294f72"/><stop offset=".24" stop-color="#203e5c"/><stop offset=".72" stop-color="#162f49"/><stop offset="1" stop-color="#122b45"/>
+  </linearGradient>
+  <linearGradient id="shoulder" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#5594b8" stop-opacity=".54"/><stop offset=".35" stop-color="#347bad" stop-opacity=".27"/><stop offset="1" stop-color="#193651" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="skirt" x2="0" y2="1">
+    <stop stop-color="#12304d" stop-opacity="0"/><stop offset="1" stop-color="#3e81ae" stop-opacity=".29"/>
+  </linearGradient>
+  <linearGradient id="outline" x1="0" y1="0" x2="1" y2=".75">
+    <stop stop-color="#82d5f8" stop-opacity=".92"/><stop offset=".64" stop-color="#5ca7d1" stop-opacity=".60"/><stop offset="1" stop-color="#5790b0" stop-opacity=".43"/>
+  </linearGradient>
+  <linearGradient id="rail">
+    <stop stop-color="#b0eaff" stop-opacity=".95"/><stop offset=".26" stop-color="#6fd0ff" stop-opacity=".96"/><stop offset=".8" stop-color="#5db7ed" stop-opacity=".81"/><stop offset="1" stop-color="#67a7c9" stop-opacity=".47"/>
+  </linearGradient>
+  <path id="panel" d="M4 46L39 8L479 61Q490 63 496 73V976Q496 984 485 990L38 1032L4 998Z"/>
+  <clipPath id="panel-shaped"><use href="#panel"/></clipPath>
+  <filter id="drop" x="-6%" y="-12%" width="112%" height="124%"><feGaussianBlur stdDeviation="5.6"/></filter>
+  <filter id="blur" x="-10%" y="-48%" width="120%" height="196%"><feGaussianBlur stdDeviation="2.8"/></filter>
+</defs>
+<use href="#panel" fill="#0b192a" opacity=".68" transform="translate(1 4)" filter="url(#drop)"/>
+<use href="#panel" fill="url(#body)"/>
+<g clip-path="url(#panel-shaped)">
+  <path d="M0 0H500V275Q180 125 0 239Z" fill="url(#shoulder)"/>
+  <path d="M0 789Q240 862 500 792V1040H0Z" fill="url(#skirt)"/>
+  <!-- Material specular lives on the very same path, never on a floating bar. -->
+  <path d="M39 8L479 61M38 1032L485 990" fill="none" stroke="#67c3f3" stroke-width="8" opacity=".49" filter="url(#blur)"/>
+</g>
+<use href="#panel" fill="none" stroke="url(#outline)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+<path d="M39 8L479 61M38 1032L485 990" fill="none" stroke="url(#rail)" stroke-width="1.65" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+</svg>

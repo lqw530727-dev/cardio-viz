@@ -1,0 +1,1 @@
+Download the original cardio_train.csv yourself from https://www.kaggle.com/datasets/sulianova/cardiovascular-disease-dataset and put it in this backend/data directory. Follow the source authorization conditions. The first launch initializes the local database and model. No data is distributed.
