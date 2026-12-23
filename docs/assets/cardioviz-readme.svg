@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img">
+  <title>CardioViz — Cardiovascular analytics and risk prediction</title>
+  <desc>Original technology-blue project banner with ECG motif and abstract 3D risk-distribution bars. Illustration, not measured data.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#07182d"/><stop offset=".55" stop-color="#102f4e"/><stop offset="1" stop-color="#103450"/></linearGradient>
+    <radialGradient id="amb"><stop stop-color="#34c9d4" stop-opacity=".26"/><stop offset="1" stop-color="#34c9d4" stop-opacity="0"/></radialGradient>
+    <linearGradient id="edge"><stop stop-color="#1d86e5" stop-opacity=".18"/><stop offset=".55" stop-color="#7ceaff"/><stop offset="1" stop-color="#2a8ee5" stop-opacity=".18"/></linearGradient>
+    <linearGradient id="bar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#1986b1"/><stop offset="1" stop-color="#7ce7dd"/></linearGradient>
+    <linearGradient id="warm" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d47b7c"/><stop offset="1" stop-color="#f9bc8d"/></linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#82cce7" stroke-opacity=".09"/></pattern>
+    <filter id="halo"><feGaussianBlur stdDeviation="4"/></filter>
+    <clipPath id="clip"><rect x="0" y="0" width="1280" height="340" rx="23"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect width="1280" height="340" rx="23" fill="url(#bg)"/>
+    <rect width="1280" height="340" fill="url(#grid)"/>
+    <ellipse cx="1010" cy="180" rx="450" ry="300" fill="url(#amb)"/>
+    <path d="M0 282H114l18-13 16 13h55l12-12 17 12h263l13-10 8 10h180" fill="none" stroke="#4bdad9" stroke-opacity=".33" stroke-width="1.8"/>
+    <path d="M780 340 952 94 1190 340M877 340l127-202 106 202M0 315H1280" fill="none" stroke="#66ade0" stroke-opacity=".15"/>
+    <g transform="translate(55 37)" font-family="Segoe UI, Arial, sans-serif">
+      <rect width="186" height="31" rx="15.5" fill="#113b54" stroke="#409ac9" stroke-opacity=".8"/>
+      <circle cx="16" cy="15.5" r="4" fill="#65f3e6"/>
+      <text x="30" y="21" font-size="12" fill="#a8e5ec" font-weight="700" letter-spacing="1.4">CARDIOVIZ · 3.8</text>
+      <text y="107" font-size="72" font-weight="800" fill="#eef6ff" letter-spacing="-2.6">Cardio<tspan fill="#77f1df">Viz</tspan></text>
+      <text y="148" font-size="22" font-weight="500" fill="#b8d6eb">Cardiovascular analytics &amp; risk prediction</text>
+      <text y="182" font-size="15" fill="#8eb4d1" letter-spacing="1">EXPLORE DATA · EXPLAIN RISK · SIMULATE CHANGES</text>
+      <g transform="translate(0 214)" font-size="12" font-weight="650" fill="#a8d6ed">
+        <rect width="128" height="31" rx="7" fill="#122e46" stroke="#3a779f"/>
+        <text x="64" y="20" text-anchor="middle">VISUAL ANALYTICS</text>
+        <rect x="140" width="135" height="31" rx="7" fill="#122e46" stroke="#3a779f"/>
+        <text x="207.5" y="20" text-anchor="middle">EXPLAINABLE ML</text>
+        <rect x="287" width="178" height="31" rx="7" fill="#122e46" stroke="#3a779f"/>
+        <text x="376" y="20" text-anchor="middle">INTERVENTION SIMULATION</text>
+      </g>
+    </g>
+    <g transform="translate(652 29)">
+      <path d="M13 210Q28 90 134 30Q215-8 322 12Q471 42 537 165Q560 211 532 252Q500 296 288 300Q84 300 28 264Q3 245 13 210Z" fill="#0d3554" fill-opacity=".33" stroke="url(#edge)" stroke-width="1.5"/>
+      <path d="M42 225Q272 311 522 225" fill="none" stroke="#59bff0" stroke-width="9" opacity=".28" filter="url(#halo)"/>
+      <ellipse cx="282" cy="248" rx="232" ry="48" fill="#0b2036" fill-opacity=".55" stroke="#4ca1d7" stroke-opacity=".68"/>
+      <ellipse cx="282" cy="248" rx="197" ry="37" fill="none" stroke="#5cd6df" stroke-opacity=".45"/>
+      <ellipse cx="282" cy="45" rx="153" ry="24" fill="none" stroke="#7cdeff" stroke-opacity=".47"/>
+      <path d="M100 222 269 166 468 226 297 272Z M100 222 100 120 269 64 468 124 468 226 M269 64V166" fill="none" stroke="#8bb6dc" stroke-opacity=".42" stroke-width="1.3"/>
+      <path d="M141 208 336 267M182 195 377 254M223 180 419 240M144 238 312 182M190 253 359 197M236 266 405 211M100 155 269 99 468 159M100 190 269 134 468 194" fill="none" stroke="#73a9d6" stroke-opacity=".23"/>
+      <g stroke="#b0f7f4" stroke-opacity=".65" stroke-width=".7">
+        <g transform="translate(172 188)"><path d="M0 0v-48l23-8 22 10v47l-23 9Z" fill="#247e99"/><path d="M0-48l23-8 22 10-23 8Z" fill="#92f0e6"/><path d="M22-38v48l23-9v-47Z" fill="url(#bar)"/></g>
+        <g transform="translate(225 170)"><path d="M0 0v-78l23-8 22 10v77l-23 9Z" fill="#217ba1"/><path d="M0-78l23-8 22 10-23 8Z" fill="#94f2e3"/><path d="M22-68v78l23-9v-77Z" fill="url(#bar)"/></g>
+        <g transform="translate(277 187)"><path d="M0 0v-95l23-8 22 10v94l-23 9Z" fill="#a86882"/><path d="M0-95l23-8 22 10-23 8Z" fill="#fed1a6"/><path d="M22-85v95l23-9v-94Z" fill="url(#warm)"/></g>
+        <g transform="translate(329 205)"><path d="M0 0v-72l23-8 22 10v71l-23 9Z" fill="#247e99"/><path d="M0-72l23-8 22 10-23 8Z" fill="#92f0e6"/><path d="M22-62v72l23-9v-71Z" fill="url(#bar)"/></g>
+        <g transform="translate(204 218)"><path d="M0 0v-33l23-8 22 10v32l-23 9Z" fill="#247e99"/><path d="M0-33l23-8 22 10-23 8Z" fill="#92f0e6"/><path d="M22-23v33l23-9v-32Z" fill="url(#bar)"/></g>
+        <g transform="translate(257 235)"><path d="M0 0v-57l23-8 22 10v56l-23 9Z" fill="#247e99"/><path d="M0-57l23-8 22 10-23 8Z" fill="#92f0e6"/><path d="M22-47v57l23-9v-56Z" fill="url(#bar)"/></g>
+        <g transform="translate(310 252)"><path d="M0 0v-92l23-8 22 10v91l-23 9Z" fill="#a86882"/><path d="M0-92l23-8 22 10-23 8Z" fill="#fed1a6"/><path d="M22-82v92l23-9v-91Z" fill="url(#warm)"/></g>
+        <g transform="translate(362 235)"><path d="M0 0v-50l23-8 22 10v49l-23 9Z" fill="#247e99"/><path d="M0-50l23-8 22 10-23 8Z" fill="#92f0e6"/><path d="M22-40v50l23-9v-49Z" fill="url(#bar)"/></g>
+      </g>
+      <path d="M42 102H84l12-13 10 13h23l11-27 15 51 16-24h32" fill="none" stroke="#7af8db" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="333" cy="160" r="8" fill="#ffe9a6" fill-opacity=".23"/>
+      <circle cx="333" cy="160" r="3.5" fill="#ffedba"/>
+      <path d="M333 153V111h105" stroke="#ffe3a1" stroke-opacity=".8" fill="none"/>
+      <rect x="438" y="96" width="88" height="29" rx="8" fill="#183951" stroke="#82c2e7" stroke-opacity=".7"/>
+      <text x="482" y="115" font-family="Segoe UI, Arial" font-size="11" font-weight="700" fill="#e4f8fe" text-anchor="middle">RISK BINS</text>
+      <text x="281" y="309" font-family="Segoe UI, Arial" font-size="10" fill="#99c7e2" text-anchor="middle" letter-spacing="2">MULTIDIMENSIONAL VIEW · ILLUSTRATION</text>
+    </g>
+  </g>
+  <rect x="1" y="1" width="1278" height="338" rx="22" fill="none" stroke="#38769b" stroke-opacity=".8"/>
+</svg>
