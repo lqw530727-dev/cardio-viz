@@ -247,7 +247,7 @@ function loadDashboard(){
 }
 async function refresh(force=true) {
   const id=++requestId, query=activeParams.toString();
-  loading=true;syncTools();
+  loading=true;syncTools();charts.terrain.setLoading(true);
   dashboardStatus("正在同步当前筛选范围的统计与图表…");
   setSampleStatuses(null,"正在同步 · 暂保留上次图表");
   try{
@@ -283,7 +283,7 @@ async function refresh(force=true) {
     source=rows||[];rowsValid=!!rows;
     aggregates=data||null;
     ready=true;
-    charts.terrain.update(risk.value);
+    charts.terrain.update(risk.value,riskContext);
     renderAll(true);
     if(!rowsValid)dashboardStatus("明细未能与汇总同步，分布对比和报告已停用。请刷新数据。");
     else if(!data)dashboardStatus("汇总接口暂不可用，已用记录明细计算图表。请刷新后再导出。");
@@ -294,7 +294,7 @@ async function refresh(force=true) {
     ready=false;rowsValid=false;source=[];aggregates=null;
     setSampleStatuses(null,"同步失败 · 暂保留上次图表");
     dashboardStatus("本次同步失败，页面可能保留上次图表。请检查服务后刷新。"+err.message);
-  }finally{if(id===requestId){loading=false;syncTools()}}
+  }finally{if(id===requestId){loading=false;syncTools();charts.terrain.setLoading(false)}}
 }
 function scheduleRefresh(){
   clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>refresh(true),350);
@@ -731,7 +731,8 @@ async function exportDashboardReport(){
       const key=card.dataset.chart;
       const number=card.querySelector(".chart-number")?.textContent;
       const title=card.querySelector(".chart-title, #explorer-title").textContent;
-      const detail=key==="terrain"?" · 柱高为模型评分，柱色为样本患病率":
+      const detail=key==="terrain"?" · 柱高为模型评分，柱色为样本患病率" +
+         (charts.terrain.focused ? " · 对照格 "+charts.terrain.comparisonLabel()+" · 当前档 "+charts.terrain.activeLayer?.label : ""):
         key==="motion"?" · "+charts.motion.sourceLabel+" · "+$("age-label").textContent:
         ["bubble","explorer"].includes(key)?" · "+sampleStatus(renderedChartData,key==="bubble"?"bubble":"scatter_3d").counts+" · "+sampleStatus(renderedChartData,key==="bubble"?"bubble":"scatter_3d").method:"";
       return chartImage((number?number+"  ":"")+title+detail,charts[key]);
@@ -763,6 +764,7 @@ $("clear-density-region").onclick=()=>{
 };
 $("btn-reset-filter").onclick=()=>{
   riskSelection=null;
+  charts.terrain.setComparisonMode(false);
   charts.terrain.setLevel(1);
   document.querySelectorAll(".dashboard-filter .filter-item select").forEach(el=>el.value="");loadDashboard();
 };

@@ -8,7 +8,11 @@ class RiskBinChart {
     this.anchorButton = $("risk-anchor");
     this.levelButtons = [...document.querySelectorAll("[data-risk-level]")];
     this.level = 1;
-    this.focused = false;
+    this.compareMode = false;
+    this.compareCell = null;
+    this.comparisonContext = new URLSearchParams();
+    this.comparisonFresh = false;
+    this.loading = false;
     this.onSelect = onSelect;
     this.chart = echarts.init(this.el);
     this.chart.on("rendered", () => this.drawRims());
@@ -16,17 +20,22 @@ class RiskBinChart {
     this.levelButtons.forEach(button => {
       button.onclick = () => this.setLevel(Number(button.dataset.riskLevel));
     });
-    this.anchorButton.onclick = () => {
-      this.focused = !this.focused;
-      if (this.focused && this.rotating) this.setRotation(false);
-      this.render();
-    };
+    this.anchorButton.onclick = () => this.setComparisonMode(!this.compareMode);
     this.rotateButton.onclick = () => this.setRotation(!this.rotating);
     this.videoButton.onclick = () => this.exportVideo();
     this.chart.on("click", {seriesType:"bar3D"}, ({value}) => {
-      if (!this.data || !value || !value[4]) return;
-      const pp = this.data.pp_bins[value[0]], bmi = this.data.bmi_bins[value[1]];
-      this.onSelect({pp,bmi,level:this.level});
+      if (this.loading || !this.data || !value || !value[4]) return;
+      const x = Number(value[0]), y = Number(value[1]);
+      const pp = this.data.pp_bins[x], bmi = this.data.bmi_bins[y];
+      if (!pp || !bmi) return;
+      if (this.compareMode) {
+        if (!this.comparisonFresh) return;
+        this.compareCell = {x,y};
+        if (this.rotating) this.setRotation(false);
+        this.render();
+      } else {
+        this.onSelect({pp,bmi,level:this.level});
+      }
     });
     $("risk-palette").style.background = "linear-gradient(90deg," + RiskScale.stops.join(",") + ")";
   }
@@ -68,9 +77,59 @@ class RiskBinChart {
     return this.data?.layers.find(item=>item.level===this.level);
   }
 
+  // Preserve original drawing/video API; focus means a chosen local comparison cell.
+  get focused() { return this.compareMode && !!this.compareCell; }
+
+  setComparisonMode(enabled) {
+    if (enabled === this.compareMode) return;
+    this.compareMode = enabled;
+    this.compareCell = null;
+    if (enabled && this.rotating) this.setRotation(false);
+    this.render();
+  }
+
+  setLoading(loading) {
+    this.loading = loading;
+    if (loading) this.comparisonFresh = false;
+    this.syncComparisonControls();
+    this.renderComparison();
+  }
+
+  syncComparisonControls() {
+    this.anchorButton.disabled = !this.compareMode && (!this.activeLayer || !this.comparisonFresh || this.loading);
+    this.anchorButton.setAttribute("aria-pressed", String(this.compareMode));
+    this.anchorButton.textContent = this.compareMode ? "退出三档对照" : "三档对照";
+    this.anchorButton.title = this.compareMode ? "退出对照，恢复点击柱体联动筛选" : "进入对照模式，点击柱体只比较同区间三档胆固醇";
+    this.videoButton.disabled = this.recording || !this.activeLayer?.total ||
+      (this.compareMode && (!this.comparisonFresh || this.loading));
+  }
+
+  comparisonLabel() {
+    if (!this.focused || !this.data) return "";
+    const {x,y} = this.compareCell;
+    const pp = this.data.pp_bins[x], bmi = this.data.bmi_bins[y];
+    return pp && bmi ? `脉压差 ${pp.label} mmHg × BMI ${bmi.label}` : "";
+  }
+
+  comparisonScope() {
+    const q = this.comparisonContext;
+    const rows = [
+      ["gender","性别",{"1":"女性","2":"男性"}],
+      ["age_group","年龄段"],
+      ["bp_level","综合血压"],
+      ["systolic_bin","收缩压",{"0":"<120","1":"120–139","2":"140–159","3":"160–179","4":"≥180"}],
+      ["smoke","吸烟",{"0":"不吸烟","1":"吸烟"}],
+      ["cardio","患病状态",{"0":"未患病","1":"患病"}]
+    ];
+    const conditions = rows.filter(([key])=>q.has(key)).map(([key,name,map])=>
+      `${name}：${map?.[q.get(key)] ?? q.get(key)}`);
+    return "其他筛选：" + (conditions.join(" · ") || "全部") +
+      "。对照保留三档胆固醇，以本次选格为准，不受全局胆固醇及原圈选限制；不改全局筛选。";
+  }
+
   async exportVideo() {
     const layer = this.activeLayer;
-    if (!layer?.total || this.recording) return;
+    if (!layer?.total || this.recording || (this.compareMode && (!this.comparisonFresh || this.loading))) return;
     this.recording = this.videoButton.disabled = true;
     this.videoButton.textContent = "正在录制…";
     try {
@@ -82,7 +141,7 @@ class RiskBinChart {
       showToast(error.message || "旋转视频导出失败","error");
     } finally {
       this.recording = false;
-      this.videoButton.disabled = !this.activeLayer?.total;
+      this.syncComparisonControls();
       this.videoButton.textContent = "导出旋转视频";
     }
   }
@@ -178,8 +237,10 @@ class RiskBinChart {
     this.render(true);
   }
 
-  update(data) {
+  update(data, context) {
     this.data = data;
+    this.comparisonContext = new URLSearchParams(context);
+    this.comparisonFresh = !!data;
     this.render();
   }
 
@@ -245,15 +306,15 @@ class RiskBinChart {
 
   makeSeries(layer, animate) {
     const primary = [], sparse = [];
-    const anchor = this.data.anchor;
-    const highlighted = this.focused && layer.cells.find(cell => cell.x === anchor.x && cell.y === anchor.y && cell.n);
+    const selection = this.compareCell;
+    const highlighted = this.focused && layer.cells.find(cell => cell.x === selection.x && cell.y === selection.y && cell.n);
     for (const cell of layer.cells) {
       if (!cell.n) continue;
       const low = cell.n < 30;
       const target = highlighted === cell;
       const name = cell.x + ":" + cell.y;
       const opacity = target ? 1 : this.focused ? (low ? .13 : .22) : (low ? .25 : 1);
-      const hoverOpacity = !this.focused && low ? .34 : opacity;
+      const hoverOpacity = this.compareMode && !target ? Math.max(.6,opacity) : !this.focused && low ? .34 : opacity;
       const value = [cell.x,cell.y,cell.score,cell.prevalence,cell.n,cell.cases,
         Number((cell.score-cell.prevalence).toFixed(2))];
       (low?sparse:primary).push({
@@ -278,7 +339,7 @@ class RiskBinChart {
       animationEasingUpdate:t => (motion.progress[index] = 1 - (1 - t) ** 3)
     });
     const marker = highlighted ? [{
-      value:[anchor.x,anchor.y,Math.min(100,highlighted.score+2)],
+      value:[selection.x,selection.y,Math.min(100,highlighted.score+2)],
       label:{formatter:this.formatScore(highlighted.score)+" 分 · "+this.formatScore(highlighted.prevalence)+"%"}
     }] : [];
     return {
@@ -296,34 +357,59 @@ class RiskBinChart {
 
   renderComparison() {
     const panel = $("risk-compare");
-    panel.hidden = !this.focused || !this.data;
+    panel.hidden = !this.compareMode;
     if (panel.hidden) return;
-    const {anchor,layers} = this.data;
-    const cards = layers.map(layer=>{
-      const cell = layer.cells.find(item=>item.x===anchor.x && item.y===anchor.y);
+    const range = $("risk-compare-range"), scope = $("risk-compare-scope");
+    const status = $("risk-compare-status"), results = $("risk-compare-levels");
+    range.textContent = this.comparisonLabel() || "请选择脉压差 × BMI 区间";
+    scope.textContent = this.comparisonScope();
+    status.textContent = this.loading ? "正在同步分箱数据…" :
+      !this.comparisonFresh ? "暂未取得最新分箱数据，请刷新。" :
+      !this.compareCell ? "点击任意有样本的柱体，立即对照同一区间三档胆固醇；点击另一柱可更换。" : "";
+    results.hidden = this.loading || !this.comparisonFresh || !this.focused || !this.data;
+    if (results.hidden) {
+      results.replaceChildren();
+      return;
+    }
+    const {x,y} = this.compareCell;
+    const cards = this.data.layers.map(layer=>{
+      const cell = layer.cells.find(item=>item.x===x && item.y===y);
+      const n = cell?.n || 0, active = layer.level===this.level;
       const card = document.createElement("div");
       card.className = "risk-compare-card";
-      card.classList.toggle("is-active",layer.level===this.level);
+      card.dataset.level = String(layer.level);
+      card.classList.toggle("is-active",active);
       const title = document.createElement("strong");
+      const count = document.createElement("span");
       const score = document.createElement("span");
       const prevalence = document.createElement("span");
-      title.textContent = layer.label + " · " + cell.n.toLocaleString() + " 人";
-      score.textContent = "模型评分 " + this.formatScore(cell.score);
-      prevalence.textContent = "样本患病率 " + (cell.n?this.formatScore(cell.prevalence)+"%":"—");
-      card.append(title,score,prevalence);
+      const label = document.createElement("small");
+      title.textContent = layer.label + (active ? " · 当前档" : "");
+      count.textContent = "样本量 " + n.toLocaleString() + " 人";
+      score.textContent = "平均模型评分 " + (n ? this.formatScore(cell.score)+" 分" : "—");
+      prevalence.textContent = "实测患病率 " + (n ? this.formatScore(cell.prevalence)+"%" : "—");
+      label.textContent = !n ? "无样本" : n<30 ? "低样本（<30 人）" : " ";
+      label.className = "risk-compare-badge";
+      label.classList.toggle("is-sparse",n>0&&n<30);
+      label.classList.toggle("is-empty",n===0);
+      card.append(title,count,score,prevalence,label);
       return card;
     });
-    $("risk-compare-levels").replaceChildren(...cards);
+    results.replaceChildren(...cards);
+    const activeCell = this.activeLayer?.cells.find(item=>item.x===x&&item.y===y);
+    const notes = [];
+    if (!activeCell?.n) notes.push("当前胆固醇档在所选格无样本，可切换档位查看。");
+    if (this.comparisonContext.has("cardio")) notes.push("已按患病状态筛选，有样本的患病率固定为 " +
+      (this.comparisonContext.get("cardio")==="1"?"100%":"0%") + "；取消患病状态筛选可比较患病率。");
+    notes.push("低样本格仅供参考；三档为分组描述性对照，不代表因果。");
+    status.textContent = notes.join(" ");
   }
 
   render(switching = false) {
     const layer = this.activeLayer;
     this.levelButtons.forEach(button=>button.setAttribute("aria-pressed",String(Number(button.dataset.riskLevel)===this.level)));
-    this.anchorButton.disabled = !layer;
-    this.anchorButton.setAttribute("aria-pressed",String(this.focused));
-    this.anchorButton.textContent = this.focused ? "取消定位" : "定位典型对照格";
+    this.syncComparisonControls();
     this.rotateButton.disabled = !layer?.total;
-    this.videoButton.disabled = this.recording || !layer?.total;
     this.empty.hidden = !!layer?.total;
     this.empty.textContent = layer ? "当前胆固醇档位没有可显示的样本" : "暂未取得风险分箱数据";
     this.renderComparison();

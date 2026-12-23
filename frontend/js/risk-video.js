@@ -8,6 +8,7 @@ async function recordRiskVideo(source, layerLabel) {
   }
 
   const dark = isDark(), focused = source.focused;
+  const comparison = focused ? source.comparisonLabel() : "";
   const option = source.chart.getOption();
   const startAngle = -30;
   Object.assign(option.grid3D[0].viewControl, {
@@ -23,7 +24,7 @@ async function recordRiskVideo(source, layerLabel) {
   option.zAxis3D[0].axisLabel.margin = dark ? 17 : 34;
   option.series.find(series=>series.id==="risk-marker").label.fontSize = 18;
 
-  const background = await riskVideoBackground(width, video.height, plotTop, plotHeight, layerLabel, dark);
+  const background = await riskVideoBackground(width, video.height, plotTop, plotHeight, layerLabel, dark, comparison);
   const stage = document.createElement("div");
   const chart = echarts.init(stage,null,{width,height:plotHeight,devicePixelRatio:1});
   const rims = document.createElement("canvas");
@@ -51,7 +52,7 @@ async function recordRiskVideo(source, layerLabel) {
   }
 }
 
-async function riskVideoBackground(width,height,plotTop,plotHeight,layerLabel,dark) {
+async function riskVideoBackground(width,height,plotTop,plotHeight,layerLabel,dark,comparison) {
   const background = document.createElement("canvas");
   background.width = width;
   background.height = height;
@@ -79,6 +80,11 @@ async function riskVideoBackground(width,height,plotTop,plotHeight,layerLabel,da
   context.fillText("X 脉压差 (mmHg)　 Y BMI　 Z 平均模型评分",38,80);
   context.textAlign = "right";
   context.fillText("胆固醇：" + layerLabel,width-38,46);
+  if(comparison){
+    context.font = '500 15px "Microsoft YaHei", sans-serif';
+    context.fillText("对照格 · " + comparison,width-38,80);
+    context.font = '500 18px "Microsoft YaHei", sans-serif';
+  }
 
   const left = width/2-125, right = left+278;
   const gradient = context.createLinearGradient(left,0,right,0);

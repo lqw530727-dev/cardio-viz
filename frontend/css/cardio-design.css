@@ -513,7 +513,7 @@ body:has(.chart-fullscreen-dialog[open]) {
   font-size: var(--control-size);
 }
 
-.cv-design .chart-fullscreen-panel :is(.risk-scale, .risk-compare-title, .risk-compare-card, .dist-legend span, .dist-legend b,
+.cv-design .chart-fullscreen-panel :is(.risk-scale, .risk-compare-title, .risk-compare-card, .risk-compare-scope, .risk-compare-status, .dist-legend span, .dist-legend b,
   #motion-groups span, #motion-groups b, .plot-tip, #bar-empty) {
   font-size: var(--note-size);
 }

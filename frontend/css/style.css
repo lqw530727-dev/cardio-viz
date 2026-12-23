@@ -565,6 +565,15 @@ button,a,select,input,label{-webkit-tap-highlight-color:transparent}
 .risk-compare-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .risk-compare-card{display:grid;gap:3px;padding:6px;border:1px solid var(--line);border-radius:7px;color:var(--mute);font-size:12px}
 .risk-compare-card.is-active{border-color:var(--accent);background:var(--tint)}
+.risk-compare-title{font-size:14px}
+.risk-compare-title span{overflow-wrap:anywhere}
+.risk-compare-scope,.risk-compare-status{font-size:13px;line-height:1.55;margin-top:6px;color:var(--mute);overflow-wrap:anywhere}
+.risk-compare-status{color:var(--text)}
+.risk-compare-card{min-width:0;overflow-wrap:anywhere;align-content:start;padding:8px 9px;gap:4px;font-size:clamp(12px,.8vw,15px)}
+.risk-compare-card strong{line-height:1.4;font-size:1.05em}
+.risk-compare-badge{min-height:1.35em;line-height:1.35;font-size:.92em;color:var(--mute)}
+.risk-compare-badge.is-sparse{color:var(--red);font-weight:600}
+.risk-compare-badge.is-empty{color:var(--mute);font-weight:600}
 @media(min-width:961px) and (max-width:1210px){
   #terrain .player{padding:7px;gap:7px}
   #terrain .chart-title{font-size:15px}

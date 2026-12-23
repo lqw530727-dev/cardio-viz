@@ -14,11 +14,11 @@ try {
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="#0b1220" name="theme-color"/>
 <title>心血管疾病风险预测与可视化系统 - 数据分析大屏</title>
-<link href="css/style.css?v=3.8.0-risk-bins.5" rel="stylesheet"/>
+<link href="css/style.css?v=3.8.0-risk-compare.1" rel="stylesheet"/>
 <script src="js/echarts.min.js"></script>
 <script src="js/echarts-gl.min.js"></script>
 
-<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-independent-points.1"/>
+<link rel="stylesheet" href="css/cardio-design.css?v=3.8.0-risk-compare.1"/>
 </head>
 <body class="dashboard-page cv-design">
 <section aria-labelledby="welcome-title" class="welcome-cover" id="welcome-cover">
@@ -289,12 +289,14 @@ try {
       <button class="btn btn-sm" type="button" data-risk-level="2" aria-pressed="false">偏高</button>
       <button class="btn btn-sm" type="button" data-risk-level="3" aria-pressed="false">很高</button>
     </div>
-    <button class="btn btn-sm btn-outline risk-anchor-button" id="risk-anchor" type="button" aria-pressed="false" disabled>定位典型对照格</button>
+    <button class="btn btn-sm btn-outline risk-anchor-button" id="risk-anchor" type="button" aria-pressed="false" aria-controls="risk-compare" title="默认点击柱体联动筛选。进入对照后仅比较本图选格。" disabled>三档对照</button>
     <button class="btn btn-sm btn-outline" id="clear-density-region" type="button" hidden>清除圈选</button>
   </div>
   <div id="risk-compare" class="risk-compare" hidden aria-live="polite">
-    <div class="risk-compare-title"><b>典型对照格</b><span>脉压差 35–&lt;45 mmHg × BMI 25.5–&lt;28</span></div>
-    <div id="risk-compare-levels" class="risk-compare-levels"></div>
+    <div class="risk-compare-title"><b>三档胆固醇对照</b><span id="risk-compare-range">请选择脉压差 × BMI 区间</span></div>
+    <p id="risk-compare-scope" class="risk-compare-scope"></p>
+    <div id="risk-compare-levels" class="risk-compare-levels" hidden></div>
+    <p id="risk-compare-status" class="risk-compare-status"></p>
   </div>
   <div class="chart-footnote" id="terrain-info" aria-live="polite"></div>
 </section>
@@ -453,9 +455,9 @@ try {
 <script src="js/cohort.js?v=3.8.0-live-sync.1"></script>
 <script src="js/visuals.js?v=3.8.0-fullscreen.1"></script><script src="js/motion.js?v=3.8.0-live-sync.1"></script>
 <script src="js/distribution.js?v=3.8.0-fullscreen.2"></script>
-<script src="js/risk-video.js?v=3.8.0-light.1"></script>
-<script src="js/risk-bars.js?v=3.8.0-light.1"></script>
-<script src="js/dashboard.js?v=3.8.0-live-sync.1"></script>
+<script src="js/risk-video.js?v=3.8.0-risk-compare.1"></script>
+<script src="js/risk-bars.js?v=3.8.0-risk-compare.1"></script>
+<script src="js/dashboard.js?v=3.8.0-risk-compare.1"></script>
 <script src="js/chart-fullscreen.js?v=3.8.0-fullscreen.1"></script>
 </body>
 </html>
