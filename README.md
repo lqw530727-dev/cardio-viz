@@ -79,7 +79,7 @@ flowchart LR
 
 ## 快速开始
 
-**运行环境：** Windows 64 位，Python 3.13.9（本项目已验证），建议使用支持 WebGL 的 Edge 或 Chrome；源码首次安装依赖需要联网。完成安装后，数据分析、风险模型、干预模拟和报告导出均可本地使用。
+**运行环境：** Windows 64 位，建议使用支持 WebGL 的 Edge 或 Chrome。源码运行需要 Python 3.13.9（本项目已验证）及首次联网安装依赖；Windows 免安装版无需安装 Python 或 Git。完成数据准备后，数据分析、风险模型、干预模拟和报告导出均可本地使用。
 
 ### 方式 A · GitHub 源码运行
 
@@ -96,13 +96,36 @@ py -3.13 -m venv .venv
 
 没有 Git 时，可在仓库主页点击 **Code → Download ZIP** 下载并完整解压源码。进入包含 `backend`、`frontend`、`requirements.txt` 的项目目录，再执行环境创建、依赖安装和启动命令。若没有 `py` 命令，确认 `python --version` 为 3.13.9 后，可使用 `python -m venv .venv`。
 
+也可下载 [v3.8.0 公开发行源码快照](https://github.com/lqw530727-dev/cardio-viz/archive/refs/tags/v3.8.0.zip)，其中不附带原始数据、数据库或预训练模型。完整解压后，先从 [Kaggle 原始数据页面](https://www.kaggle.com/datasets/sulianova/cardiovascular-disease-dataset) 获取并解压出 `cardio_train.csv`，放在项目根目录下的 `backend/data/cardio_train.csv`，再执行上述环境创建、依赖安装和启动命令；首次启动会在本机完成数据清洗、模型训练及数据库初始化。该快照与主分支核心功能一致，并包含公开发行版的首次初始化及构建说明。
+
 启动后会自动打开默认浏览器，访问本机地址 `http://127.0.0.1:8000/`（端口占用时自动尝试其他端口，以启动窗口显示的地址为准）。使用期间保持程序窗口运行。
 
-### 方式 B · Windows 免安装 EXE
+### 方式 B · Windows 免安装 EXE（推荐）
 
-若已取得完整的 `CardioViz-3.8-Windows-x64.zip` 软件包，解压到可写目录，进入 `CardioViz` 文件夹并双击 `CardioViz.exe`。需保留同目录 `_internal`、`data`、`models` 与 `frontend` 文件夹，无需另外安装 Python 或 Git。
+**[下载 CardioViz 3.8 · Windows 64 位免安装版](https://github.com/lqw530727-dev/cardio-viz/releases/download/v3.8.0/CardioViz-3.8-Windows-x64.zip)**　|　[发行详情与源码](https://github.com/lqw530727-dev/cardio-viz/releases/tag/v3.8.0)
 
-目前 GitHub 仓库提供源码及文档，未发布 EXE 压缩包至 Releases。
+公开发行包不附带原始数据、患者数据库、预训练模型及 API Key。只需准备一次数据，无需安装 Python 或 Git：
+
+1. 下载 `CardioViz-3.8-Windows-x64.zip`，完整解压到可写目录。
+2. 从 [Kaggle · Cardiovascular Disease Dataset](https://www.kaggle.com/datasets/sulianova/cardiovascular-disease-dataset) 自行下载原始数据，解压出 `cardio_train.csv`。
+3. 将 CSV 放入解压后软件目录的 `CardioViz/data/cardio_train.csv`。保留 `CardioViz.exe` 与 `_internal`、`data`、`models`、`frontend` 文件夹的原有相对位置。
+4. 双击 `CardioViz/CardioViz.exe`。首次启动自动在本机清洗数据、训练 LightGBM 模型并初始化 SQLite 数据库，可能需要数分钟；随后自动打开浏览器。数据无须上传，初始化不依赖外部服务。
+5. 以后直接双击同一个 `CardioViz.exe` 即可运行，保留本机生成的数据和模型，无须重复下载 CSV 或训练。
+
+解压后的首次启动目录（省略其余文件）：
+
+```text
+CardioViz/
+├── CardioViz.exe
+├── README.txt
+├── _internal/
+├── frontend/
+├── data/
+│   └── cardio_train.csv  # 自行下载后放在这里
+└── models/
+```
+
+在线 AI 顾问为可选功能，按下方说明配置自己的 API Key。数据来源与使用条件以原始数据页面为准。
 
 ### 可选 · 在线 AI 顾问
 
